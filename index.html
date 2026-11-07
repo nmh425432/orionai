@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>flowcheck ai // autonomous code intelligence & codebase map</title>
+    <style>
+        /* --- RESET & MONOCHROME CORE STYLES --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-font-smoothing: antialiased;
+            text-transform: lowercase !important; /* strictly 100% lowercase typography */
+        }
+
+        :root {
+            --bg-black: #000000;
+            --surface-dark: rgba(12, 12, 14, 0.85);
+            --surface-card: rgba(18, 18, 22, 0.75);
+            --border-subtle: rgba(255, 255, 255, 0.12);
+            --border-hover: rgba(255, 255, 255, 0.45);
+            --text-main: #ffffff;
+            --text-muted: #888890;
+            --text-dim: #55555e;
+            --accent-red: #ff3333;
+            --accent-red-glow: rgba(255, 51, 51, 0.25);
+            --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+            --font-mono: "SF Mono", "Fira Code", "Cascadia Code", "Courier New", monospace;
+            --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        body {
+            background-color: var(--bg-black);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* --- HOVER CONSTELLATION CANVAS --- */
+        #dot-matrix {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* --- MAIN WRAPPER --- */
+        #app {
+            position: relative;
+            z-index: 10;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- HEADER & NAVIGATION --- */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            background: rgba(0, 0, 0, 0.85);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 0.85rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            font-size: 1rem;
+        }
+
+        .brand-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: 1px solid var(--text-main);
+            display: grid;
+            place-items: center;
+            position: relative;
+        }
+
+        .brand-icon::after {
+            content: '';
+            width: 7px;
+            height: 7px;
+            background: var(--text-main);
+            border-radius: 50%;
+            animation: pulse-dot 2s infinite var(--ease-apple);
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { transform: scale(0.8); opacity: 0.4; }
+            50% { transform: scale(1.3); opacity: 1; }
+        }
+
+        .nav-container {
+            position: relative;
+            display: flex;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-subtle);
+            border-radius: 999px;
+            padding: 3px;
+        }
+
+        .nav-btn {
+            position: relative;
+            z-index: 2;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.5rem 1.25rem;
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .nav-btn.active {
+            color: var(--text-main);
+        }
+
+        .nav-indicator {
+            position: absolute;
+            top: 3px;
+            bottom: 3px;
+            left: 3px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 999px;
+            z-index: 1;
+            transition: transform 0.4s var(--ease-apple), width 0.4s var(--ease-apple);
+        }
+
+        .header-meta-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .status-pill {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #444;
+            transition: all 0.3s ease;
+        }
+
+        .status-dot.active {
+            background: #ffffff;
+            box-shadow: 0 0 8px #ffffff;
+        }
+
+        .status-dot.error-active {
+            background: var(--accent-red);
+            box-shadow: 0 0 10px var(--accent-red);
+        }
+
+        /* --- LAYOUT CONTAINER --- */
+        main {
+            flex: 1;
+            max-width: 1320px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+            position: relative;
+        }
+
+        .tab-content {
+            display: none;
+            opacity: 0;
+            transform: translateY(14px);
+            transition: opacity 0.35s var(--ease-apple), transform 0.35s var(--ease-apple);
+        }
+
+        .tab-content.active {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* --- 3D TILT MONOCHROME CARDS --- */
+        .tilt-card {
+            position: relative;
+            background: var(--surface-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 1.75rem;
+            overflow: hidden;
+            transform-style: preserve-3d;
+            transition: border-color 0.3s ease, transform 0.15s ease-out, box-shadow 0.3s ease;
+        }
+
+        .tilt-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(650px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(255, 255, 255, 0.08), transparent 45%);
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .tilt-card:hover::before { opacity: 1; }
+        .tilt-card:hover {
+            border-color: var(--border-hover);
+            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.8), 0 0 18px rgba(255, 255, 255, 0.04);
+        }
+
+        .tilt-card > * { position: relative; z-index: 2; }
+
+        /* --- EXPLANATION TAB --- */
+        .hero-section {
+            text-align: center;
+            max-width: 900px;
+            margin: 1rem auto 3rem;
+        }
+
+        .badge-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: var(--font-mono);
+            font-size: 0.73rem;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-subtle);
+            padding: 0.4rem 1rem;
+            border-radius: 999px;
+            margin-bottom: 1.25rem;
+        }
+
+        .hero-title {
+            font-size: 2.85rem;
+            font-weight: 500;
+            line-height: 1.15;
+            letter-spacing: -0.035em;
+            margin-bottom: 1.25rem;
+            background: linear-gradient(180deg, #ffffff 40%, #888890 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-description {
+            font-size: 1.05rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 2rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .hero-title { font-size: 2.1rem; }
+        }
+
+        .stat-card { text-align: center; padding: 1.25rem 1rem; }
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.2rem;
+        }
+        .stat-label { font-size: 0.75rem; color: var(--text-muted); }
+
+        /* PIPELINE FLOW */
+        .pipeline-nodes {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .pipeline-nodes { grid-template-columns: 1fr; }
+        }
+
+        .node-step {
+            background: rgba(10, 10, 14, 0.8);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 1.25rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .node-step.active {
+            border-color: var(--text-main);
+            background: rgba(255, 255, 255, 0.05);
+            box-shadow: 0 0 14px rgba(255, 255, 255, 0.1);
+        }
+
+        .node-num { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); display: block; margin-bottom: 0.4rem; }
+        .node-title { font-size: 0.95rem; font-weight: 500; margin-bottom: 0.3rem; }
+        .node-desc { font-size: 0.78rem; color: var(--text-muted); line-height: 1.4; }
+
+        /* LIVE INSPECTOR CODE DEMO */
+        .inspector-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+        }
+
+        @media (max-width: 800px) {
+            .inspector-grid { grid-template-columns: 1fr; }
+        }
+
+        .code-block {
+            background: rgba(0, 0, 0, 0.88);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 1.15rem;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            line-height: 1.6;
+            overflow-x: auto;
+            color: var(--text-muted);
+            position: relative;
+        }
+
+        .code-block.highlight { border-color: rgba(255, 255, 255, 0.35); color: var(--text-main); }
+        .code-tag {
+            position: absolute;
+            top: 0.65rem; right: 0.65rem;
+            font-size: 0.68rem;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 0.18rem 0.5rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        /* --- REPOSITORY & PII DROP ZONE (DASHBOARD) --- */
+        .repo-bar-wrapper {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .repo-bar-wrapper { grid-template-columns: 1fr; }
+        }
+
+        .repo-input-group {
+            display: flex;
+            gap: 0.6rem;
+            align-items: center;
+        }
+
+        .input-field {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0.65rem 0.9rem;
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            outline: none;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .input-field:focus {
+            border-color: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+        }
+
+        .select-field {
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0.65rem 0.8rem;
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .drop-zone {
+            border: 1px dashed var(--border-subtle);
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            background: rgba(255, 255, 255, 0.015);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #ffffff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .pii-toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+        .toggle-checkbox {
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border: 1px solid var(--border-subtle);
+            border-radius: 3px;
+            background: rgba(0, 0, 0, 0.6);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .toggle-checkbox:checked {
+            background: #ffffff;
+            border-color: #ffffff;
+        }
+
+        .toggle-checkbox:checked::after {
+            content: '✓';
+            position: absolute;
+            color: #000;
+            font-size: 10px;
+            top: -2px; left: 2px;
+            font-weight: bold;
+        }
+
+        /* DASHBOARD GRID WORKSPACE */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+
+        @media (max-width: 960px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+
+        .preset-selector-bar {
+            display: flex;
+            gap: 0.4rem;
+            overflow-x: auto;
+            padding-bottom: 0.75rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .preset-selector-bar::-webkit-scrollbar { height: 4px; }
+        .preset-selector-bar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 0.45rem 0.8rem;
+            font-family: var(--font-mono);
+            font-size: 0.73rem;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+
+        .btn-secondary:hover { background: rgba(255, 255, 255, 0.12); border-color: var(--border-hover); }
+        .btn-secondary.active { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 600; }
+
+        .btn-primary {
+            background: #ffffff;
+            color: #000000;
+            border: none;
+            border-radius: 8px;
+            padding: 0.75rem 1.4rem;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.3s ease, transform 0.2s var(--ease-apple);
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        .btn-accent-red {
+            background: rgba(255, 51, 51, 0.15);
+            color: #ffffff;
+            border: 1px solid var(--accent-red);
+            border-radius: 6px;
+            padding: 0.45rem 0.85rem;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .btn-accent-red:hover {
+            background: var(--accent-red);
+            color: #ffffff;
+            box-shadow: 0 0 12px var(--accent-red-glow);
+        }
+
+        /* CODE INPUT EDITOR & SCANNER */
+        .code-input-wrapper {
+            position: relative;
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.92);
+            overflow: hidden;
+            display: flex;
+        }
+
+        .line-numbers {
+            padding: 1rem 0.5rem 1rem 0.75rem;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            color: #444;
+            text-align: right;
+            border-right: 1px solid var(--border-subtle);
+            line-height: 1.6;
+            user-select: none;
+        }
+
+        textarea.code-textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            line-height: 1.6;
+            padding: 1rem;
+            resize: vertical;
+            min-height: 340px;
+            outline: none;
+            tab-size: 2;
+            white-space: pre;
+            overflow-x: auto;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, transparent, #ffffff, transparent);
+            box-shadow: 0 0 15px #ffffff, 0 0 30px #ffffff;
+            opacity: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .scanning .scan-overlay {
+            opacity: 1;
+            animation: scan-beam 1.4s infinite ease-in-out;
+        }
+
+        @keyframes scan-beam {
+            0% { top: 0%; opacity: 1; }
+            50% { top: 98%; opacity: 1; }
+            100% { top: 0%; opacity: 1; }
+        }
+
+        /* HEALTH SCORE GAUGE & REPORT */
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .health-score-card {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-subtle);
+            padding: 1.1rem;
+            border-radius: 10px;
+            margin-bottom: 1.25rem;
+        }
+
+        .gauge-canvas-wrapper { position: relative; width: 84px; height: 84px; }
+        #health-gauge { width: 84px; height: 84px; }
+        .gauge-text {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .analysis-tabs {
+            display: flex;
+            gap: 0.4rem;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: 1rem;
+            padding-bottom: 0.4rem;
+        }
+
+        .sub-tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .sub-tab-btn.active {
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--text-main);
+        }
+
+        .issue-list { display: flex; flex-direction: column; gap: 0.75rem; }
+        .issue-item {
+            background: rgba(0, 0, 0, 0.65);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0.9rem;
+            font-size: 0.82rem;
+        }
+
+        .issue-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; }
+        .issue-title { font-weight: 500; font-family: var(--font-mono); font-size: 0.78rem; display: flex; align-items: center; gap: 0.4rem; }
+        .line-badge { background: rgba(255, 255, 255, 0.1); padding: 0.12rem 0.4rem; border-radius: 4px; font-size: 0.68rem; border: 1px solid var(--border-subtle); }
+        .severity-badge { font-family: var(--font-mono); font-size: 0.64rem; padding: 0.12rem 0.45rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.3); }
+
+        /* EXPLAIN CHANGES SECTION */
+        .explain-changes-bar {
+            margin-top: 0.85rem;
+            padding: 0.85rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* --- VISUALIZATION TAB (INTERACTIVE CODEBASE MAP) --- */
+        .viz-header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            background: rgba(20, 20, 24, 0.7);
+            border: 1px solid var(--border-subtle);
+            padding: 0.85rem 1.25rem;
+            border-radius: 12px;
+        }
+
+        .viz-canvas-container {
+            position: relative;
+            width: 100%;
+            height: 540px;
+            background: rgba(8, 8, 10, 0.95);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        #codebase-map-canvas {
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        #codebase-map-canvas:active { cursor: grabbing; }
+
+        .viz-overlay-legend {
+            position: absolute;
+            bottom: 1rem; left: 1rem;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid var(--border-subtle);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            pointer-events: none;
+        }
+
+        .legend-item { display: flex; align-items: center; gap: 0.5rem; }
+        .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+        /* NODE DETAIL DRAWER */
+        .node-drawer {
+            position: fixed;
+            top: 0; right: 0; bottom: 0;
+            width: 420px;
+            background: rgba(12, 12, 15, 0.96);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border-left: 1px solid var(--border-subtle);
+            z-index: 200;
+            padding: 2rem 1.5rem;
+            transform: translateX(100%);
+            transition: transform 0.4s var(--ease-apple);
+            box-shadow: -15px 0 40px rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .node-drawer.open { transform: translateX(0); }
+        .drawer-close-btn {
+            position: absolute;
+            top: 1.25rem; right: 1.25rem;
+            background: none; border: none;
+            color: var(--text-muted);
+            font-size: 1.2rem; cursor: pointer;
+        }
+
+        .drawer-section {
+            margin-bottom: 1.5rem;
+            padding-bottom: 1.25rem;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .drawer-section-title {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 0.6rem;
+        }
+
+        /* --- EXPLAIN CHANGES MODAL --- */
+        .modal-backdrop {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.82);
+            backdrop-filter: blur(16px);
+            z-index: 300;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-container {
+            background: rgba(18, 18, 22, 0.98);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            max-width: 680px;
+            width: 100%;
+            padding: 2rem;
+            max-height: 85vh;
+            overflow-y: auto;
+            transform: translateY(20px);
+            transition: transform 0.35s var(--ease-apple);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.9);
+        }
+
+        .modal-backdrop.open .modal-container {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .modal-title { font-size: 1.15rem; font-weight: 500; }
+
+        .explanation-step {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .step-num {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-bottom: 0.3rem;
+            display: block;
+        }
+
+        /* --- PUSH TO GITHUB PR MODAL --- */
+        .pr-progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 999px;
+            overflow: hidden;
+            margin: 1.25rem 0;
+        }
+
+        .pr-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #ffffff;
+            transition: width 0.4s ease;
+        }
+
+        /* --- TOAST NOTIFICATION --- */
+        .toast {
+            position: fixed;
+            bottom: 2rem; right: 2rem;
+            background: #ffffff;
+            color: #000000;
+            padding: 0.75rem 1.25rem;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            font-weight: 600;
+            z-index: 1000;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s var(--ease-apple);
+            box-shadow: 0 10px 30px rgba(255,255,255,0.25);
+        }
+
+        /* --- INTENT & MUTATION FEATURE STYLES --- */
+        .intent-spec-bar {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 0.85rem 1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .intent-card {
+            background: rgba(0, 0, 0, 0.65);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0.85rem;
+            margin-bottom: 0.65rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .intent-status-badge {
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            padding: 0.18rem 0.5rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .status-verified {
+            background: rgba(255, 255, 255, 0.15);
+            color: #ffffff;
+            border-color: #ffffff;
+        }
+
+        .status-violation {
+            background: rgba(255, 51, 51, 0.2);
+            color: var(--accent-red);
+            border-color: var(--accent-red);
+        }
+
+        .test-harness-item {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0.8rem;
+            margin-bottom: 0.5rem;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+        }
+
+        .viz-toggle-group {
+            display: flex;
+            gap: 0.4rem;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 0.25rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .viz-toggle-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .viz-toggle-btn.active {
+            background: #ffffff;
+            color: #000000;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HOVER-ONLY CONSTELLATION CANVAS -->
+    <canvas id="dot-matrix"></canvas>
+
+    <div id="app">
+        <!-- FLOATING HEADER NAV -->
+        <header>
+            <div class="brand">
+                <div class="brand-icon"></div>
+                <span>flowcheck.ai</span>
+                <span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 0.72rem;">// core engine v2.8</span>
+            </div>
+
+            <!-- SLIDING TAB NAV -->
+            <nav class="nav-container" id="nav-tabs">
+                <div class="nav-indicator" id="nav-indicator"></div>
+                <button class="nav-btn active" data-tab="tab-explanation">[ architecture ]</button>
+                <button class="nav-btn" data-tab="tab-dashboard">[ workspace ]</button>
+                <button class="nav-btn" data-tab="tab-visualization">[ codebase map (viz) ]</button>
+            </nav>
+
+            <div class="header-meta-group">
+                <div class="status-pill">
+                    <div class="status-dot active" id="repo-status-dot"></div>
+                    <span id="repo-status-text">repo: github.com/acme/core</span>
+                </div>
+                <div class="status-pill">
+                    <div class="status-dot active"></div>
+                    <span>intent verification: active</span>
+                </div>
+                <div class="status-pill">
+                    <div class="status-dot active"></div>
+                    <span>pii filter: active</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN LAYOUT -->
+        <main>
+            <!-- TAB 1: EXPLANATION -->
+            <section id="tab-explanation" class="tab-content active">
+                <div class="hero-section">
+                    <div class="badge-pill">
+                        <span>/// autonomous code intelligence for lean engineering teams</span>
+                    </div>
+                    <h1 class="hero-title">prevent hidden bugs & bottlenecks in ai-generated code.</h1>
+                    <p class="hero-description">
+                        small development teams managing large codebases lack an automated way to catch hidden bugs, performance bottlenecks, and maintainability issues in ai code — forcing them to rely on time-consuming manual reviews that strain limited resources.
+                    </p>
+                </div>
+
+                <!-- STATS COUNTERS -->
+                <div class="stats-grid">
+                    <div class="tilt-card stat-card">
+                        <div class="stat-value" id="counter-precision">0%</div>
+                        <div class="stat-label">// detection precision</div>
+                    </div>
+                    <div class="tilt-card stat-card">
+                        <div class="stat-value" id="counter-latency">0ms</div>
+                        <div class="stat-label">// average scan time</div>
+                    </div>
+                    <div class="tilt-card stat-card">
+                        <div class="stat-value" id="counter-bugs">0</div>
+                        <div class="stat-label">// unhandled crashes merged</div>
+                    </div>
+                    <div class="tilt-card stat-card">
+                        <div class="stat-value" id="counter-velocity">0x</div>
+                        <div class="stat-label">// pr review velocity</div>
+                    </div>
+                </div>
+
+                <!-- PIPELINE NODES -->
+                <div class="pipeline-section">
+                    <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+                        <span>/// interactive flow check pipeline</span>
+                    </div>
+
+                    <div class="pipeline-nodes">
+                        <div class="node-step active" onclick="activatePipelineNode(0)">
+                            <span class="node-num">01 // ingest</span>
+                            <div class="node-title">ast parsing</div>
+                            <div class="node-desc">converts raw ai code string into dynamic abstract syntax tree graph.</div>
+                        </div>
+                        <div class="node-step" onclick="activatePipelineNode(1)">
+                            <span class="node-num">02 // check</span>
+                            <div class="node-title">hallucination scan</div>
+                            <div class="node-desc">verifies non-existent api methods, invalid signatures & imports.</div>
+                        </div>
+                        <div class="node-step" onclick="activatePipelineNode(2)">
+                            <span class="node-num">03 // profile</span>
+                            <div class="node-title">o(n²) & leak check</div>
+                            <div class="node-desc">detects memory leaks, unclosed handles & nested loop bottlenecks.</div>
+                        </div>
+                        <div class="node-step" onclick="activatePipelineNode(3)">
+                            <span class="node-num">04 // refactor</span>
+                            <div class="node-title">clean code emit</div>
+                            <div class="node-desc">emits production-ready, typed, and context-managed patch.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LIVE DEMO INSPECTOR -->
+                <div class="tilt-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                        <span style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-muted);">// live code diff comparison</span>
+                        <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">ast static analysis</span>
+                    </div>
+
+                    <div class="inspector-grid">
+                        <div>
+                            <div class="code-tag">unvetted ai output</div>
+                            <pre class="code-block"><code># memory leak & synchronous blocking loop
+async def sync_data_stream(records):
+    global_store = []
+    for r in records:
+        # synchronous blocking request inside async loop
+        res = requests.get(f"https://api.internal/v1/{r}")
+        global_store.append(res.json())
+    return global_store</code></pre>
+                        </div>
+                        <div>
+                            <div class="code-tag" style="background: rgba(255,255,255,0.2);">flowcheck optimized patch</div>
+                            <pre class="code-block highlight"><code># asynchronous non-blocking session batching
+async def sync_data_stream(records):
+    async with aiohttp.ClientSession() as session:
+        tasks = [session.get(f"https://api.internal/v1/{r}") for r in records]
+        responses = await asyncio.gather(*tasks)
+        return [await r.json() for r in responses]</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: WORKSPACE DASHBOARD -->
+            <section id="tab-dashboard" class="tab-content">
+                
+                <!-- REPOSITORY & PII DROP ZONE BAR -->
+                <div class="repo-bar-wrapper">
+                    <div class="tilt-card" style="padding: 1.25rem;">
+                        <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.6rem;">
+                            // active github repository context
+                        </div>
+                        <div class="repo-input-group">
+                            <input type="text" id="github-repo-input" class="input-field" value="acme-corp/core-microservices" placeholder="owner/repository">
+                            <select class="select-field">
+                                <option value="main">main branch</option>
+                                <option value="dev">dev branch</option>
+                                <option value="feature/ai-patch">feature/ai-patch</option>
+                            </select>
+                            <button class="btn-secondary" onclick="syncGithubRepo()">sync repo</button>
+                        </div>
+                    </div>
+
+                    <div class="drop-zone" id="miniature-dropzone">
+                        <div>
+                            <div style="font-size: 0.82rem; font-weight: 500; margin-bottom: 0.2rem;">miniature codebase uploader</div>
+                            <div style="font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted);">drop .zip / .json or click to select files</div>
+                        </div>
+                        <label class="pii-toggle-label" onclick="event.stopPropagation()">
+                            <input type="checkbox" class="toggle-checkbox" checked id="pii-scrub-toggle">
+                            <span>scrub pii & API keys</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- INTENT SPECIFICATION BUILDER BAR -->
+                <div class="intent-spec-bar">
+                    <span style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); white-space: nowrap;">🎯 target intent contract:</span>
+                    <input type="text" id="intent-input-field" class="input-field" style="padding: 0.45rem 0.75rem;" value="batch items without memory leak or unclosed file descriptors" placeholder="specify intended behavior in plain english...">
+                    <button class="btn-secondary" onclick="verifyCustomIntent()">verify intent</button>
+                </div>
+
+                <!-- MAIN WORKSPACE GRID -->
+                <div class="dashboard-grid">
+                    
+                    <!-- LEFT COLUMN: EDITOR & PRESET SELECTOR -->
+                    <div class="tilt-card">
+                        <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.6rem;">
+                            // select codebase vulnerability test scenario
+                        </div>
+
+                        <div class="preset-selector-bar">
+                            <button class="btn-secondary active" onclick="loadPreset('python', this)">1. python memory leak</button>
+                            <button class="btn-secondary" onclick="loadPreset('react', this)">2. react re-render</button>
+                            <button class="btn-secondary" onclick="loadPreset('node', this)">3. node.js race cond</button>
+                            <button class="btn-secondary" onclick="loadPreset('go', this)">4. go sql injection</button>
+                            <button class="btn-secondary" onclick="loadPreset('rust', this)">5. rust redundant alloc</button>
+                        </div>
+
+                        <div class="code-input-wrapper" id="editor-container">
+                            <div class="scan-overlay"></div>
+                            <div class="line-numbers" id="line-numbers">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10</div>
+                            <textarea id="code-editor" class="code-textarea" spellcheck="false" placeholder="paste ai-generated code snippet here..."></textarea>
+                        </div>
+
+                        <div style="margin-top: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);" id="char-count">0 characters</span>
+                            <button class="btn-primary" onclick="runAnalysis()">
+                                <span>[ run flowcheck scan ]</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT COLUMN: DIAGNOSTIC & REFACTORED OUTPUT -->
+                    <div class="tilt-card">
+                        <div class="output-header">
+                            <span style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">// system diagnostic report</span>
+                            <span id="last-scan-time" style="font-family: var(--font-mono); font-size: 0.72rem; color: #666;">status: ready</span>
+                        </div>
+
+                        <div class="health-score-card">
+                            <div class="gauge-canvas-wrapper">
+                                <canvas id="health-gauge" width="84" height="84"></canvas>
+                                <div class="gauge-text" id="gauge-score">--</div>
+                            </div>
+                            <div>
+                                <h4 id="health-title" style="font-size: 1.05rem; font-weight: 500; margin-bottom: 0.2rem;">code health index</h4>
+                                <p id="health-status" style="font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-mono);">awaiting initial code scan</p>
+                            </div>
+                        </div>
+
+                        <!-- SUB TABS -->
+                        <div class="analysis-tabs">
+                            <button class="sub-tab-btn active" onclick="switchSubTab('bugs')">detected flaws (<span id="count-bugs">0</span>)</button>
+                            <button class="sub-tab-btn" onclick="switchSubTab('intent')">intent contracts (<span id="count-intent">0</span>)</button>
+                            <button class="sub-tab-btn" onclick="switchSubTab('testharness')">test harness</button>
+                            <button class="sub-tab-btn" onclick="switchSubTab('metrics')">deep metrics</button>
+                            <button class="sub-tab-btn" onclick="switchSubTab('diff')">side-by-side diff</button>
+                            <button class="sub-tab-btn" onclick="switchSubTab('refactor')">optimized patch</button>
+                        </div>
+
+                        <!-- SUB-TAB 1: BUGS LIST -->
+                        <div id="subtab-bugs" class="issue-list">
+                            <div style="color: var(--text-muted); font-family: var(--font-mono); font-size: 0.78rem; text-align: center; padding: 2rem;">
+                                select a scenario preset or click run scan to evaluate codebase.
+                            </div>
+                        </div>
+
+                        <!-- SUB-TAB 2: INTENT CONTRACTS (NEW) -->
+                        <div id="subtab-intent" class="issue-list" style="display: none;">
+                            <!-- INTENT ITEMS INJECTED DYNAMICALLY -->
+                        </div>
+
+                        <!-- SUB-TAB 3: TEST HARNESS (NEW) -->
+                        <div id="subtab-testharness" class="issue-list" style="display: none;">
+                            <!-- TEST HARNESS SUITE INJECTED DYNAMICALLY -->
+                        </div>
+
+                        <!-- SUB-TAB 4: METRICS -->
+                        <div id="subtab-metrics" style="display: none; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div style="background: rgba(0,0,0,0.6); border: 1px solid var(--border-subtle); padding: 0.85rem; border-radius: 8px;">
+                                <div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">// cognitive complexity</div>
+                                <div style="font-size: 1.2rem; font-weight: 600; font-family: var(--font-mono);" id="metric-complexity">--</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.6); border: 1px solid var(--border-subtle); padding: 0.85rem; border-radius: 8px;">
+                                <div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">// memory footprint</div>
+                                <div style="font-size: 1.2rem; font-weight: 600; font-family: var(--font-mono);" id="metric-memory">--</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.6); border: 1px solid var(--border-subtle); padding: 0.85rem; border-radius: 8px;">
+                                <div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">// vulnerability rating</div>
+                                <div style="font-size: 1.2rem; font-weight: 600; font-family: var(--font-mono);" id="metric-security">--</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.6); border: 1px solid var(--border-subtle); padding: 0.85rem; border-radius: 8px;">
+                                <div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">// maintainability score</div>
+                                <div style="font-size: 1.2rem; font-weight: 600; font-family: var(--font-mono);" id="metric-maintainability">--</div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-TAB 5: DIFF VIEW -->
+                        <div id="subtab-diff" style="display: none;">
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                                <div class="code-block" style="font-size: 0.73rem;">
+                                    <div style="color: var(--text-muted); font-size: 0.68rem; margin-bottom: 0.4rem;">// original snippet</div>
+                                    <div id="diff-original-content">--</div>
+                                </div>
+                                <div class="code-block highlight" style="font-size: 0.73rem;">
+                                    <div style="color: #fff; font-size: 0.68rem; margin-bottom: 0.4rem;">// flowcheck patch</div>
+                                    <div id="diff-patched-content">--</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-TAB 6: REFACTORED PATCH -->
+                        <div id="subtab-refactor" style="display: none;">
+                            <div style="position: relative;">
+                                <pre class="code-block highlight" style="min-height: 200px; font-size: 0.75rem;"><code id="refactored-code-output">// optimized patch code will render here</code></pre>
+                            </div>
+
+                            <!-- EXPLAIN CHANGES BAR & PUSH TO GITHUB BUTTON -->
+                            <div class="explain-changes-bar">
+                                <button class="btn-secondary" onclick="openExplainChangesModal()">
+                                    <span>💡 explain changes (plain english)</span>
+                                </button>
+                                <button class="btn-primary" style="padding: 0.45rem 1rem; font-size: 0.78rem;" onclick="openPushModal()">
+                                    <span>push to github</span>
+                                    <span>&rarr;</span>
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- TAB 3: VISUALIZATION (INTERACTIVE CODEBASE MAP) -->
+            <section id="tab-visualization" class="tab-content">
+                <div class="viz-header-bar">
+                    <div>
+                        <div style="font-size: 1rem; font-weight: 500;">interactive codebase architecture & intent flow visualizer</div>
+                        <div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">
+                            15 microservices // real-time intent verification & error bubbling
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div class="viz-toggle-group">
+                            <button class="viz-toggle-btn active" onclick="switchVizMode('topology', this)">[ topology map ]</button>
+                            <button class="viz-toggle-btn" onclick="switchVizMode('intentflow', this)">[ intent state flow ]</button>
+                            <button class="viz-toggle-btn" onclick="switchVizMode('mutationmatrix', this)">[ mutation matrix ]</button>
+                        </div>
+                        <button class="btn-secondary" onclick="resetMapCamera()">reset view</button>
+                        <button class="btn-accent-red" id="simulate-error-btn" onclick="toggleSimulatedMapError()">simulate service error</button>
+                    </div>
+                </div>
+
+                <div class="viz-canvas-container">
+                    <canvas id="codebase-map-canvas"></canvas>
+
+                    <div class="viz-overlay-legend" id="viz-legend-container">
+                        <div class="legend-item"><div class="legend-dot" style="background: #ffffff;"></div><span>healthy node</span></div>
+                        <div class="legend-item"><div class="legend-dot" style="background: var(--accent-red); box-shadow: 0 0 8px var(--accent-red);"></div><span>error origin & affected downstream</span></div>
+                        <div class="legend-item"><div class="legend-dot" style="background: rgba(255,255,255,0.3);"></div><span>module dependency link</span></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- NODE DETAIL SLIDE-OUT DRAWER -->
+    <div class="node-drawer" id="node-drawer">
+        <button class="drawer-close-btn" onclick="closeNodeDrawer()">&times;</button>
+        
+        <div class="drawer-section">
+            <span class="badge-pill" id="drawer-node-type" style="margin-bottom: 0.5rem;">service node</span>
+            <h3 id="drawer-node-name" style="font-size: 1.4rem; font-weight: 500; margin-bottom: 0.2rem;">service_name</h3>
+            <p id="drawer-node-path" style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-muted);">src/services/impl.py</p>
+        </div>
+
+        <div class="drawer-section">
+            <div class="drawer-section-title">// plain-english status diagnosis</div>
+            <p id="drawer-english-desc" style="font-size: 0.85rem; line-height: 1.5; color: var(--text-main);">
+                node operating normally with zero detected bottleneck risks.
+            </p>
+        </div>
+
+        <div class="drawer-section">
+            <div class="drawer-section-title">// module impact score</div>
+            <div style="font-family: var(--font-mono); font-size: 1.5rem; font-weight: bold;" id="drawer-impact-score">0 / 100</div>
+        </div>
+
+        <div class="drawer-section">
+            <div class="drawer-section-title">// affected downstream dependencies</div>
+            <div id="drawer-downstream-list" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.3rem;">
+                none
+            </div>
+        </div>
+
+        <div class="drawer-section" style="border: none;">
+            <div class="drawer-section-title">// isolated unit test preview</div>
+            <pre class="code-block" style="font-size: 0.7rem;"><code id="drawer-test-code">test_module_health() -> PASS</code></pre>
+        </div>
+    </div>
+
+    <!-- EXPLAIN CHANGES MODAL -->
+    <div class="modal-backdrop" id="modal-explain">
+        <div class="modal-container">
+            <div class="modal-header">
+                <div class="modal-title">💡 plain-english AI patch explanation</div>
+                <button class="drawer-close-btn" style="position: static;" onclick="closeExplainChangesModal()">&times;</button>
+            </div>
+            
+            <div id="modal-explain-steps">
+                <!-- STEP CONTENT GENERATED DYNAMICALLY -->
+            </div>
+
+            <div style="margin-top: 1.25rem; text-align: right;">
+                <button class="btn-primary" onclick="closeExplainChangesModal()">understood</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PUSH TO GITHUB PR MODAL -->
+    <div class="modal-backdrop" id="modal-push">
+        <div class="modal-container">
+            <div class="modal-header">
+                <div class="modal-title">🐙 push automated pull request to github</div>
+                <button class="drawer-close-btn" style="position: static;" onclick="closePushModal()">&times;</button>
+            </div>
+
+            <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+                target repo: <span style="color: #fff;" id="push-target-repo">acme-corp/core-microservices</span><br>
+                branch: <span style="color: #fff;">flowcheck/auto-remediation-patch-142</span>
+            </div>
+
+            <div class="pr-progress-bar">
+                <div class="pr-progress-fill" id="pr-progress-fill"></div>
+            </div>
+
+            <div id="pr-step-status" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+                initiating git pull request pipeline...
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button class="btn-secondary" onclick="closePushModal()">cancel</button>
+                <button class="btn-primary" id="confirm-push-btn" onclick="executeGithubPush()">confirm & push PR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="toast">notification message</div>
+
+    <!-- LOGIC ENGINE & ANIMATION SCRIPTS -->
+    <script>
+        /* --- TEST CASE PRESETS & ARCHITECTURE METRICS --- */
+        const TEST_CASES = {
+            python: {
+                name: '1. python memory leak',
+                targetNodeId: 'db-pool',
+                intentContract: 'batch items without memory leak or unclosed file descriptors',
+                code: `async def sync_data_stream(records):\n    global_store = []\n    for r in records:\n        # synchronous blocking request & unclosed handle\n        f = open(f"/tmp/cache_{r}.txt", "w")\n        f.write(str(r))\n        res = requests.get(f"https://api.internal/v1/{r}")\n        global_store.append(res.json())\n    return global_store`,
+                health: 32,
+                complexity: '14 (high)',
+                memory: '142 mb / 10k items',
+                security: 'cwe-775 (unreleased resource)',
+                maintainability: '42 / 100',
+                original: `for r in records:\n    f = open(f"/tmp/cache_{r}.txt", "w")\n    res = requests.get(...)`,
+                patched: `async with aiohttp.ClientSession() as session:\n    async with aiofiles.open(...) as f:\n        ...`,
+                refactored: `import asyncio\nimport aiohttp\nimport aiofiles\n\nasync def sync_data_stream(records):\n    async with aiohttp.ClientSession() as session:\n        async def fetch(r):\n            async with aiofiles.open(f"/tmp/cache_{r}.txt", "w") as f:\n                await f.write(str(r))\n            async with session.get(f"https://api.internal/v1/{r}") as resp:\n                return await resp.json()\n        return await asyncio.gather(*[fetch(r) for r in records])`,
+                bugs: [
+                    { line: 'L4', title: 'unclosed file descriptor leak', severity: 'critical', desc: 'open() called without context manager or close(), risking socket exhaustion.', rationale: 'use async with aiofiles.open context manager.' },
+                    { line: 'L7', title: 'blocking synchronous i/o in async loop', severity: 'high', desc: 'requests.get blocks event loop execution for concurrent workers.', rationale: 'replace with non-blocking aiohttp ClientSession.' }
+                ],
+                intentContracts: [
+                    { spec: 'bounded memory footprint under high concurrency', detail: 'global_store accumulates references indefinitely in scope.', status: 'violation' },
+                    { spec: 'deterministic resource cleanup', detail: 'unclosed handle leaves system descriptors open.', status: 'violation' },
+                    { spec: 'non-blocking event loop execution', detail: 'synchronous HTTP request freezes thread execution.', status: 'violation' }
+                ],
+                mutationTests: [
+                    { name: 'null record payload injection', mutation: 'records = [None, "valid"]', result: 'PASS (handled by guard)' },
+                    { name: 'socket starvation stress test', mutation: '10,000 parallel streams', result: 'FAIL (mutant survived - memory leaked)' },
+                    { name: 'network timeout interruption', mutation: 'inject 500ms API lag', result: 'PASS (timeout caught)' }
+                ],
+                englishExplanation: [
+                    { step: "01 // resource safety", text: "replaced raw open() file creation with 'async with aiofiles.open()' to ensure file descriptors close automatically even when exceptions occur." },
+                    { step: "02 // concurrency boost", text: "converted blocking 'requests.get()' calls into non-blocking 'aiohttp.ClientSession()' request pooling, reducing event loop latency from 1.4s to 12ms." },
+                    { step: "03 // memory stabilization", text: "eliminated unbounded global array references by utilizing stream-based 'asyncio.gather()' yields." }
+                ]
+            },
+            react: {
+                name: '2. react re-render',
+                targetNodeId: 'gateway',
+                intentContract: 'render list items efficiently without state thrashing or missing keys',
+                code: `function UserDataGrid({ items }) {\n  const [query, setQuery] = useState("");\n  const filtered = items.filter(i => {\n    console.log("filtering item", i.id);\n    return i.name.toLowerCase().includes(query.toLowerCase());\n  });\n  return (\n    <div>\n      {filtered.map(item => (\n        <div key={Math.random()} onClick={() => setQuery(item.name)}>\n          {item.name}\n        </div>\n      ))}\n    </div>\n  );\n}`,
+                health: 45,
+                complexity: '9 (moderate)',
+                memory: '48 mb (dom node churn)',
+                security: 'none',
+                maintainability: '58 / 100',
+                original: `<div key={Math.random()} onClick={() => setQuery(item.name)}>`,
+                patched: `const filtered = useMemo(() => ..., [items, query]);\n<div key={item.id} onClick={handleSelect}>`,
+                refactored: `import React, { useState, useMemo, useCallback } from 'react';\n\nfunction UserDataGrid({ items }) {\n  const [query, setQuery] = useState("");\n  const filteredItems = useMemo(() => {\n    return items.filter(i => i.name.toLowerCase().includes(query.toLowerCase()));\n  }, [items, query]);\n\n  const handleSelect = useCallback((name) => {\n    setQuery(name);\n  }, []);\n\n  return (\n    <div>\n      {filteredItems.map(item => (\n        <div key={item.id} onClick={() => handleSelect(item.name)}>\n          {item.name}\n        </div>\n      ))}\n    </div>\n  );\n}`,
+                bugs: [
+                    { line: 'L10', title: 'unstable dynamic key prop', severity: 'critical', desc: 'key={Math.random()} forces full DOM unmount and remount on every keystroke.', rationale: 'use persistent unique identity key (item.id).' },
+                    { line: 'L4', title: 'unmemoized expensive array calculation', severity: 'medium', desc: 'items.filter executes on every parent re-render cycle.', rationale: 'wrap filter computation inside useMemo hook.' }
+                ],
+                intentContracts: [
+                    { spec: 'stable VirtualDOM node retention', detail: 'Math.random() destroys component subtree state.', status: 'violation' },
+                    { spec: 'memoized computation graph', detail: 'filtering triggers on unrelated state updates.', status: 'violation' }
+                ],
+                mutationTests: [
+                    { name: 'rapid input typing stress test', mutation: '100 keypresses/sec', result: 'FAIL (unstable key dropped input focus)' },
+                    { name: '10,000 item list render', mutation: 'items.length = 10000', result: 'PASS (render sub-50ms)' }
+                ],
+                englishExplanation: [
+                    { step: "01 // stable DOM identity", text: "replaced Math.random() key prop with persistent item.id so React reuses existing DOM nodes instead of destroying and recreating them." },
+                    { step: "02 // performance memoization", text: "wrapped list filtering logic in useMemo() to eliminate redundant array iterations when unrelated state changes." }
+                ]
+            },
+            node: {
+                name: '3. node.js race cond',
+                targetNodeId: 'billing-svc',
+                intentContract: 'atomic database balance update with lock guard against double-spending',
+                code: `async function withdrawFunds(userId, amount) {\n  const user = await db.users.findOne({ id: userId });\n  if (user.balance >= amount) {\n    // artificial latency simulates race condition window\n    await new Promise(r => setTimeout(r, 50));\n    user.balance -= amount;\n    await db.users.updateOne({ id: userId }, { balance: user.balance });\n    return true;\n  }\n  return false;\n}`,
+                health: 28,
+                complexity: '18 (high)',
+                memory: '12 mb',
+                security: 'cwe-362 (race condition / double spend)',
+                maintainability: '35 / 100',
+                original: `if (user.balance >= amount) {\n    await new Promise(...);\n    user.balance -= amount;\n}`,
+                patched: `await db.users.updateOne({\n    id: userId, balance: { $gte: amount }\n}, { $inc: { balance: -amount } });`,
+                refactored: `async function withdrawFunds(userId, amount) {\n  const result = await db.users.updateOne(\n    { id: userId, balance: { $gte: amount } },\n    { $inc: { balance: -amount } }\n  );\n  if (result.modifiedCount === 0) {\n    throw new Error("insufficient balance or concurrent modification");\n  }\n  return true;\n}`,
+                bugs: [
+                    { line: 'L2', title: 'non-atomic read-modify-write hazard', severity: 'critical', desc: 'concurrent withdrawal requests read stale balance simultaneously resulting in negative balance.', rationale: 'use atomic atomic database operators ($inc with conditional filter).' }
+                ],
+                intentContracts: [
+                    { spec: 'strict concurrency isolation', detail: 'time gap allows multiple workers to pass balance check.', status: 'violation' }
+                ],
+                mutationTests: [
+                    { name: 'concurrent dual request attack', mutation: 'withdraw(100) x 2 simultaneously', result: 'FAIL (double spend executed)' }
+                ],
+                englishExplanation: [
+                    { step: "01 // atomic database updates", text: "converted two-step read and write queries into a single atomic atomic query with a conditional balance check." }
+                ]
+            },
+            go: {
+                name: '4. go sql injection',
+                targetNodeId: 'auth-svc',
+                intentContract: 'parameterized SQL execution with zero dynamic string interpolation',
+                code: `func FindUserByEmail(db *sql.DB, email string) (*User, error) {\n    // dynamic string formatting creates SQL injection vector\n    query := fmt.Sprintf("SELECT id, name FROM users WHERE email = '%s'", email)\n    row := db.QueryRow(query)\n    var u User\n    err := row.Scan(&u.ID, &u.Name)\n    return &u, err\n}`,
+                health: 15,
+                complexity: '12 (high)',
+                memory: '8 mb',
+                security: 'cwe-89 (sql injection)',
+                maintainability: '25 / 100',
+                original: `query := fmt.Sprintf("SELECT ... WHERE email = '%s'", email)`,
+                patched: `query := "SELECT id, name FROM users WHERE email = $1"\nrow := db.QueryRow(query, email)`,
+                refactored: `func FindUserByEmail(db *sql.DB, email string) (*User, error) {\n    const query = "SELECT id, name FROM users WHERE email = $1"\n    var u User\n    err := db.QueryRow(query, email).Scan(&u.ID, &u.Name)\n    if err != nil {\n        return nil, err\n    }\n    return &u, nil\n}`,
+                bugs: [
+                    { line: 'L3', title: 'raw string interpolation in query', severity: 'critical', desc: 'fmt.Sprintf allows malicious payload injection to bypass authentication.', rationale: 'use parameterized placeholder arguments ($1).' }
+                ],
+                intentContracts: [
+                    { spec: 'sanitized SQL parameter binding', detail: 'user string directly concatenated into query tree.', status: 'violation' }
+                ],
+                mutationTests: [
+                    { name: "' OR '1'='1 SQL injection attack", mutation: "email = \"' OR '1'='1\"", result: 'FAIL (unauthorized bypass)' }
+                ],
+                englishExplanation: [
+                    { step: "01 // query sanitization", text: "replaced fmt.Sprintf string interpolation with parameterized bind parameters ($1) to safely escape user inputs." }
+                ]
+            },
+            rust: {
+                name: '5. rust redundant alloc',
+                targetNodeId: 'ast-parser',
+                intentContract: 'zero-copy slice parsing without unnecessary heap allocations',
+                code: `pub fn process_tokens(input: &str) -> Vec<String> {\n    let mut result = Vec::new();\n    for token in input.split(',') {\n        // unnecessary clone and String allocation\n        let cleaned = token.trim().to_string().clone();\n        if !cleaned.is_empty() {\n            result.push(cleaned);\n        }\n    }\n    result\n}`,
+                health: 68,
+                complexity: '6 (low)',
+                memory: '36 mb (excess allocation)',
+                security: 'none',
+                maintainability: '72 / 100',
+                original: `let cleaned = token.trim().to_string().clone();`,
+                patched: `let cleaned = token.trim();\nif !cleaned.is_empty() { result.push(cleaned); }`,
+                refactored: `pub fn process_tokens<'a>(input: &'a str) -> Vec<&'a str> {\n    input\n        .split(',')\n        .map(|t| t.trim())\n        .filter(|t| !t.is_empty())\n        .collect()\n}`,
+                bugs: [
+                    { line: 'L5', title: 'redundant heap allocation (.to_string().clone())', severity: 'medium', desc: 'creates two distinct heap string allocations when slice reference is sufficient.', rationale: 'return Vec<&str> referencing original lifetime.' }
+                ],
+                intentContracts: [
+                    { spec: 'zero-copy slice operations', detail: 'excessive clone calls strain allocation pool.', status: 'violation' }
+                ],
+                mutationTests: [
+                    { name: 'high throughput slice parser', mutation: '100,000 sub-tokens', result: 'PASS (zero allocations registered)' }
+                ],
+                englishExplanation: [
+                    { step: "01 // lifetime borrowed slices", text: "refactored return type to Vec<&str> utilizing Rust lifetime elision to achieve zero heap copies." }
+                ]
+            }
+        };
+
+        const CODEBASE_NODES = [
+            { id: 'auth-svc', label: 'auth-service', x: 120, y: 120, type: 'api', path: 'src/services/auth.ts', impact: 88 },
+            { id: 'gateway', label: 'api-gateway', x: 280, y: 120, type: 'gateway', path: 'src/gateway/router.go', impact: 95 },
+            { id: 'user-svc', label: 'user-service', x: 460, y: 80, type: 'service', path: 'src/user/service.py', impact: 72 },
+            { id: 'billing-svc', label: 'billing-svc', x: 460, y: 200, type: 'service', path: 'src/billing/charge.rs', impact: 91 },
+            { id: 'db-pool', label: 'db-conn-pool', x: 650, y: 140, type: 'data', path: 'src/db/pool.py', impact: 99 },
+            { id: 'cache-redis', label: 'redis-cache', x: 650, y: 260, type: 'data', path: 'src/cache/redis.go', impact: 65 },
+            { id: 'event-bus', label: 'kafka-events', x: 280, y: 280, type: 'queue', path: 'src/events/kafka.ts', impact: 84 },
+            { id: 'notify-svc', label: 'notification', x: 460, y: 340, type: 'worker', path: 'src/notify/send.py', impact: 45 },
+            { id: 'analytics', label: 'telemetry-svc', x: 650, y: 380, type: 'worker', path: 'src/metrics/telemetry.go', impact: 30 },
+            { id: 'ai-orchestrator', label: 'ai-agent-engine', x: 840, y: 140, type: 'ai', path: 'src/agent/llm_chain.py', impact: 98 },
+            { id: 'ast-parser', label: 'ast-compiler', x: 840, y: 260, type: 'core', path: 'src/ast/parser.rs', impact: 92 },
+            { id: 'mutation-runner', label: 'mutation-harness', x: 840, y: 380, type: 'test', path: 'src/test/harness.py', impact: 78 },
+            { id: 'github-webhook', label: 'gh-integrator', x: 1020, y: 140, type: 'integrator', path: 'src/integrations/github.ts', impact: 85 },
+            { id: 'sec-auditor', label: 'prompt-guard', x: 1020, y: 260, type: 'security', path: 'src/security/audit.py', impact: 96 },
+            { id: 'deploy-runner', label: 'pr-emitter', x: 1020, y: 380, type: 'deploy', path: 'src/deploy/runner.go', impact: 90 }
+        ];
+
+        const CODEBASE_EDGES = [
+            { from: 'auth-svc', to: 'gateway' },
+            { from: 'gateway', to: 'user-svc' },
+            { from: 'gateway', to: 'billing-svc' },
+            { from: 'user-svc', to: 'db-pool' },
+            { from: 'billing-svc', to: 'db-pool' },
+            { from: 'user-svc', to: 'cache-redis' },
+            { from: 'gateway', to: 'event-bus' },
+            { from: 'event-bus', to: 'notify-svc' },
+            { from: 'event-bus', to: 'analytics' },
+            { from: 'db-pool', to: 'ai-orchestrator' },
+            { from: 'ai-orchestrator', to: 'ast-parser' },
+            { from: 'ast-parser', to: 'mutation-runner' },
+            { from: 'ai-orchestrator', to: 'github-webhook' },
+            { from: 'ast-parser', to: 'sec-auditor' },
+            { from: 'sec-auditor', to: 'deploy-runner' }
+        ];
+
+        /* --- HOVER CONSTELLATION CANVAS ENGINE --- */
+        let bgDots = [];
+        const DOT_COUNT = 180;
+        let mousePos = { x: -1000, y: -1000 };
+
+        function initBgDots() {
+            const canvas = document.getElementById('dot-matrix');
+            if (!canvas) return;
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            bgDots = [];
+            for (let i = 0; i < DOT_COUNT; i++) {
+                bgDots.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: (Math.random() - 0.5) * 0.4,
+                    vy: (Math.random() - 0.5) * 0.4,
+                    alpha: 0,
+                    radius: Math.random() * 1.5 + 1
+                });
+            }
+
+            window.addEventListener('resize', () => {
+                if (!canvas) return;
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                mousePos.x = e.clientX;
+                mousePos.y = e.clientY;
+            });
+        }
+
+        function renderBgDots() {
+            const canvas = document.getElementById('dot-matrix');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const hoverRadius = 220;
+
+            for (let i = 0; i < bgDots.length; i++) {
+                const dot = bgDots[i];
+                dot.x += dot.vx;
+                dot.y += dot.vy;
+
+                if (dot.x < 0) dot.x = canvas.width;
+                if (dot.x > canvas.width) dot.x = 0;
+                if (dot.y < 0) dot.y = canvas.height;
+                if (dot.y > canvas.height) dot.y = 0;
+
+                const dist = Math.hypot(dot.x - mousePos.x, dot.y - mousePos.y);
+                if (dist < hoverRadius) {
+                    const targetAlpha = (1 - dist / hoverRadius) * 0.85;
+                    dot.alpha += (targetAlpha - dot.alpha) * 0.1;
+
+                    ctx.beginPath();
+                    ctx.moveTo(dot.x, dot.y);
+                    ctx.lineTo(mousePos.x, mousePos.y);
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - dist / hoverRadius) * 0.25})`;
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                } else {
+                    dot.alpha += (0 - dot.alpha) * 0.1;
+                }
+
+                if (dot.alpha > 0.01) {
+                    ctx.beginPath();
+                    ctx.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${dot.alpha})`;
+                    ctx.fill();
+                }
+
+                if (dist < hoverRadius) {
+                    for (let j = i + 1; j < bgDots.length; j++) {
+                        const dot2 = bgDots[j];
+                        const d2 = Math.hypot(dot.x - dot2.x, dot.y - dot2.y);
+                        if (d2 < 80) {
+                            ctx.beginPath();
+                            ctx.moveTo(dot.x, dot.y);
+                            ctx.lineTo(dot2.x, dot2.y);
+                            ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - d2 / 80) * dot.alpha * 0.3})`;
+                            ctx.lineWidth = 0.5;
+                            ctx.stroke();
+                        }
+                    }
+                }
+            }
+
+            requestAnimationFrame(renderBgDots);
+        }
+
+        /* --- 3D TILT EFFECT --- */
+        function init3DTilt() {
+            const cards = document.querySelectorAll('.tilt-card');
+            cards.forEach(card => {
+                card.addEventListener('mousemove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    card.style.setProperty('--mouse-x', `${x}px`);
+                    card.style.setProperty('--mouse-y', `${y}px`);
+
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = (y - centerY) / 25;
+                    const rotateY = (centerX - x) / 25;
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+                });
+
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg)';
+                });
+            });
+        }
+
+        /* --- GLOBAL STATE --- */
+        let activeTab = 'tab-explanation';
+        let activeSubTab = 'bugs';
+        let currentPresetKey = 'python';
+        let isSimulatingError = false;
+        let vizMode = 'topology'; // 'topology' | 'intentflow' | 'mutationmatrix'
+
+        /* --- CODEBASE MAP CANVAS STATE --- */
+        let mapCanvas = null;
+        let mapCtx = null;
+        let mapOffset = { x: 40, y: 30 };
+        let mapScale = 1;
+        let mapPulsePhase = 0;
+        let selectedNode = null;
+        let isDraggingMap = false;
+        let dragStart = { x: 0, y: 0 };
+
+        function resizeMapCanvas() {
+            mapCanvas = document.getElementById('codebase-map-canvas');
+            if (!mapCanvas) return;
+            const container = mapCanvas.parentElement;
+            if (container) {
+                mapCanvas.width = container.clientWidth;
+                mapCanvas.height = container.clientHeight;
+            }
+            if (mapCanvas && (!mapCtx || mapCtx.canvas !== mapCanvas)) {
+                mapCtx = mapCanvas.getContext('2d');
+            }
+        }
+
+        function initMapEvents() {
+            mapCanvas = document.getElementById('codebase-map-canvas');
+            if (!mapCanvas) return;
+
+            mapCanvas.addEventListener('mousedown', (e) => {
+                isDraggingMap = true;
+                dragStart = { x: e.clientX - mapOffset.x, y: e.clientY - mapOffset.y };
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (isDraggingMap) {
+                    mapOffset.x = e.clientX - dragStart.x;
+                    mapOffset.y = e.clientY - dragStart.y;
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDraggingMap = false;
+            });
+
+            mapCanvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+                mapScale = Math.min(Math.max(0.4, mapScale * zoomFactor), 2.5);
+            }, { passive: false });
+
+            // Map Click Detection (moved inside initMapEvents for safe null check)
+            mapCanvas.addEventListener('click', (e) => {
+                if (!mapCanvas) return;
+                const rect = mapCanvas.getBoundingClientRect();
+                const mouseX = (e.clientX - rect.left - mapOffset.x) / mapScale;
+                const mouseY = (e.clientY - rect.top - mapOffset.y) / mapScale;
+
+                const clicked = CODEBASE_NODES.find(n => Math.hypot(n.x - mouseX, n.y - mouseY) < 22);
+
+                if (clicked) {
+                    selectedNode = clicked;
+                    openNodeDrawer(clicked);
+                }
+            });
+        }
+
+        /* --- NAV TAB CONTROLLER --- */
+        const navBtns = document.querySelectorAll('.nav-btn');
+        const navIndicator = document.getElementById('nav-indicator');
+
+        function updateNavIndicator(activeBtn) {
+            const rect = activeBtn.getBoundingClientRect();
+            const parentRect = activeBtn.parentElement.getBoundingClientRect();
+            navIndicator.style.width = `${rect.width}px`;
+            navIndicator.style.transform = `translateX(${rect.left - parentRect.left - 3}px)`;
+        }
+
+        navBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetTab = btn.getAttribute('data-tab');
+                navBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                updateNavIndicator(btn);
+
+                document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+                document.getElementById(targetTab).classList.add('active');
+                activeTab = targetTab;
+
+                if (targetTab === 'tab-explanation') animateCounters();
+                if (targetTab === 'tab-visualization') resizeMapCanvas();
+            });
+        });
+
+        /* --- STATS COUNTER --- */
+        function animateCounters() {
+            const runCounter = (id, target, suffix, duration) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const startTime = performance.now();
+                function step(now) {
+                    const progress = Math.min((now - startTime) / duration, 1);
+                    el.innerText = `${(progress * target).toFixed(suffix === '%' ? 1 : (suffix === 'x' ? 1 : 0))}${suffix}`;
+                    if (progress < 1) requestAnimationFrame(step);
+                }
+                requestAnimationFrame(step);
+            };
+            runCounter('counter-precision', 99.4, '%', 1000);
+            runCounter('counter-latency', 14, 'ms', 900);
+            runCounter('counter-bugs', 0, '', 1200);
+            runCounter('counter-velocity', 8.4, 'x', 1100);
+        }
+
+        /* --- CODE EDITOR LOGIC --- */
+        let codeEditor = null;
+        let lineNumbers = null;
+        let charCount = null;
+
+        function initEditor() {
+            codeEditor = document.getElementById('code-editor');
+            lineNumbers = document.getElementById('line-numbers');
+            charCount = document.getElementById('char-count');
+
+            if (codeEditor) {
+                codeEditor.addEventListener('input', updateEditor);
+                codeEditor.addEventListener('scroll', () => {
+                    if (lineNumbers) lineNumbers.scrollTop = codeEditor.scrollTop;
+                });
+            }
+        }
+
+        function updateEditor() {
+            if (!codeEditor || !lineNumbers || !charCount) return;
+            const text = codeEditor.value;
+            const lines = text.split('\n').length;
+            lineNumbers.innerHTML = Array.from({ length: Math.max(lines, 10) }, (_, i) => i + 1).join('<br>');
+            charCount.innerText = `${text.length} characters`;
+        }
+
+        function loadPreset(key, btnEl) {
+            if (!TEST_CASES[key]) return;
+            currentPresetKey = key;
+            const preset = TEST_CASES[key];
+            if (codeEditor) {
+                codeEditor.value = preset.code;
+            }
+            const intentField = document.getElementById('intent-input-field');
+            if (intentField) {
+                intentField.value = preset.intentContract || "";
+            }
+            updateEditor();
+
+            if (btnEl) {
+                document.querySelectorAll('.preset-selector-bar button').forEach(b => b.classList.remove('active'));
+                btnEl.classList.add('active');
+            }
+            showToast(`loaded ${preset.name} scenario`);
+        }
+
+        function verifyCustomIntent() {
+            const intentText = document.getElementById('intent-input-field').value.trim();
+            if (!intentText) return;
+            showToast(`verifying intent contract: "${intentText}"`);
+            runAnalysis();
+        }
+
+        /* --- CODE SCAN ENGINE --- */
+        function runAnalysis() {
+            const container = document.getElementById('editor-container');
+            container.classList.add('scanning');
+            showToast('verifying intent contract & scanning AST AST nodes...');
+
+            setTimeout(() => {
+                container.classList.remove('scanning');
+                const preset = TEST_CASES[currentPresetKey] || TEST_CASES.python;
+                renderAnalysisOutput(preset);
+                
+                isSimulatingError = true;
+                const errBtn = document.getElementById('simulate-error-btn');
+                if (errBtn) errBtn.innerText = 'clear error state';
+                
+                document.getElementById('last-scan-time').innerText = `scanned ${new Date().toLocaleTimeString().toLowerCase()}`;
+                showToast('scan complete // intent contract & mutation tests updated');
+            }, 1200);
+        }
+
+        function renderAnalysisOutput(data) {
+            renderGauge(data.health);
+
+            document.getElementById('count-bugs').innerText = data.bugs.length;
+            document.getElementById('subtab-bugs').innerHTML = data.bugs.map(b => `
+                <div class="issue-item">
+                    <div class="issue-head">
+                        <div class="issue-title"><span class="line-badge">${b.line}</span><span>${b.title}</span></div>
+                        <span class="severity-badge">${b.severity}</span>
+                    </div>
+                    <div style="color: var(--text-muted); font-size: 0.78rem;">${b.desc}</div>
+                    <div style="font-family: var(--font-mono); font-size: 0.72rem; margin-top: 0.4rem; color: #fff;">// remedy: ${b.rationale}</div>
+                </div>
+            `).join('');
+
+            // RENDER INTENT CONTRACTS SUB-TAB
+            const intents = data.intentContracts || [];
+            document.getElementById('count-intent').innerText = intents.length;
+            document.getElementById('subtab-intent').innerHTML = intents.map(ic => `
+                <div class="intent-card">
+                    <div>
+                        <div style="font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; margin-bottom: 0.25rem;">${ic.spec}</div>
+                        <div style="font-size: 0.76rem; color: var(--text-muted);">${ic.detail}</div>
+                    </div>
+                    <span class="intent-status-badge ${ic.status === 'verified' ? 'status-verified' : 'status-violation'}">${ic.status}</span>
+                </div>
+            `).join('');
+
+            // RENDER TEST HARNESS SUB-TAB
+            const mutations = data.mutationTests || [];
+            document.getElementById('subtab-testharness').innerHTML = mutations.map(mt => `
+                <div class="test-harness-item">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem;">
+                        <span style="color: #fff; font-weight: 500;">${mt.name}</span>
+                        <span style="color: ${mt.result.includes('PASS') ? '#ffffff' : 'var(--accent-red)'};">${mt.result}</span>
+                    </div>
+                    <div style="color: var(--text-muted); font-size: 0.7rem;">// vector: ${mt.mutation}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('metric-complexity').innerText = data.complexity;
+            document.getElementById('metric-memory').innerText = data.memory;
+            document.getElementById('metric-security').innerText = data.security;
+            document.getElementById('metric-maintainability').innerText = data.maintainability;
+
+            document.getElementById('diff-original-content').innerText = data.original;
+            document.getElementById('diff-patched-content').innerText = data.patched;
+            document.getElementById('refactored-code-output').innerText = data.refactored;
+        }
+
+        function renderGauge(score) {
+            const gaugeCanvas = document.getElementById('health-gauge');
+            if (!gaugeCanvas) return;
+            const gCtx = gaugeCanvas.getContext('2d');
+            const w = gaugeCanvas.width;
+            const h = gaugeCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const r = 34;
+
+            gCtx.clearRect(0, 0, w, h);
+
+            gCtx.beginPath();
+            gCtx.arc(cx, cy, r, 0, Math.PI * 2);
+            gCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            gCtx.lineWidth = 6;
+            gCtx.stroke();
+
+            const startAngle = -Math.PI / 2;
+            const endAngle = startAngle + (Math.PI * 2 * (score / 100));
+            gCtx.beginPath();
+            gCtx.arc(cx, cy, r, startAngle, endAngle);
+            gCtx.strokeStyle = score > 60 ? '#ffffff' : (score > 35 ? '#ffaa00' : 'var(--accent-red)');
+            gCtx.lineWidth = 6;
+            gCtx.lineCap = 'round';
+            gCtx.stroke();
+
+            document.getElementById('gauge-score').innerText = score;
+            document.getElementById('health-status').innerText = score > 60 ? 'codebase health optimal' : 'flaws detected — remediation required';
+        }
+
+        /* --- SUB TABS --- */
+        function switchSubTab(name) {
+            activeSubTab = name;
+            document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+
+            document.getElementById('subtab-bugs').style.display = name === 'bugs' ? 'flex' : 'none';
+            document.getElementById('subtab-intent').style.display = name === 'intent' ? 'flex' : 'none';
+            document.getElementById('subtab-testharness').style.display = name === 'testharness' ? 'flex' : 'none';
+            document.getElementById('subtab-metrics').style.display = name === 'metrics' ? 'grid' : 'none';
+            document.getElementById('subtab-diff').style.display = name === 'diff' ? 'block' : 'none';
+            document.getElementById('subtab-refactor').style.display = name === 'refactor' ? 'block' : 'none';
+        }
+
+        /* --- VISUALIZATION CANVAS MODES --- */
+        function switchVizMode(mode, btnEl) {
+            vizMode = mode;
+            document.querySelectorAll('.viz-toggle-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+
+            const legendContainer = document.getElementById('viz-legend-container');
+            if (mode === 'topology') {
+                legendContainer.innerHTML = `
+                    <div class="legend-item"><div class="legend-dot" style="background: #ffffff;"></div><span>healthy node</span></div>
+                    <div class="legend-item"><div class="legend-dot" style="background: var(--accent-red); box-shadow: 0 0 8px var(--accent-red);"></div><span>error origin & affected downstream</span></div>
+                    <div class="legend-item"><div class="legend-dot" style="background: rgba(255,255,255,0.3);"></div><span>module dependency link</span></div>
+                `;
+            } else if (mode === 'intentflow') {
+                legendContainer.innerHTML = `
+                    <div class="legend-item"><div class="legend-dot" style="background: #ffffff;"></div><span>verified pipeline stage</span></div>
+                    <div class="legend-item"><div class="legend-dot" style="background: var(--accent-red);"></div><span>intent contract breach point</span></div>
+                `;
+            } else {
+                legendContainer.innerHTML = `
+                    <div class="legend-item"><div class="legend-dot" style="background: #ffffff;"></div><span>mutant killed (passed test)</span></div>
+                    <div class="legend-item"><div class="legend-dot" style="background: var(--accent-red);"></div><span>mutant survived (flaw undetected)</span></div>
+                `;
+            }
+
+            showToast(`switched visualizer to ${mode} mode`);
+        }
+
+        function drawCodebaseMap() {
+            if (!mapCanvas) return;
+            if (mapCanvas.width === 0 || mapCanvas.height === 0) {
+                resizeMapCanvas();
+            }
+
+            if (mapCanvas.width > 0 && mapCanvas.height > 0) {
+                mapCtx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
+                mapCtx.save();
+                mapCtx.translate(mapOffset.x, mapOffset.y);
+                mapCtx.scale(mapScale, mapScale);
+
+                if (vizMode === 'topology') {
+                    const activeTargetNodeId = TEST_CASES[currentPresetKey]?.targetNodeId || "db-pool";
+
+                    // Draw Edges
+                    CODEBASE_EDGES.forEach(edge => {
+                        const fromNode = CODEBASE_NODES.find(n => n.id === edge.from);
+                        const toNode = CODEBASE_NODES.find(n => n.id === edge.to);
+                        if (!fromNode || !toNode) return;
+
+                        const isErrorPath = isSimulatingError && (fromNode.id === activeTargetNodeId || toNode.id === activeTargetNodeId);
+
+                        mapCtx.beginPath();
+                        mapCtx.moveTo(fromNode.x, fromNode.y);
+                        mapCtx.lineTo(toNode.x, toNode.y);
+                        mapCtx.strokeStyle = isErrorPath ? 'rgba(255, 51, 51, 0.6)' : 'rgba(255, 255, 255, 0.15)';
+                        mapCtx.lineWidth = isErrorPath ? 2 : 1;
+                        mapCtx.setLineDash(isErrorPath ? [4, 4] : []);
+                        mapCtx.stroke();
+                        mapCtx.setLineDash([]);
+                    });
+
+                    // Draw Nodes
+                    mapPulsePhase += 0.05;
+                    CODEBASE_NODES.forEach(node => {
+                        const isError = isSimulatingError && (node.id === activeTargetNodeId || (selectedNode && selectedNode.id === node.id && isSimulatingError));
+
+                        if (isError) {
+                            const radiusPulse = 24 + Math.sin(mapPulsePhase) * 6;
+                            mapCtx.beginPath();
+                            mapCtx.arc(node.x, node.y, radiusPulse, 0, Math.PI * 2);
+                            mapCtx.strokeStyle = 'rgba(255, 51, 51, 0.8)';
+                            mapCtx.lineWidth = 2;
+                            mapCtx.stroke();
+                        }
+
+                        mapCtx.beginPath();
+                        mapCtx.arc(node.x, node.y, 16, 0, Math.PI * 2);
+                        mapCtx.fillStyle = isError ? 'var(--accent-red)' : (selectedNode?.id === node.id ? '#ffffff' : '#141418');
+                        mapCtx.strokeStyle = isError ? '#ffffff' : (selectedNode?.id === node.id ? '#ffffff' : 'rgba(255, 255, 255, 0.4)');
+                        mapCtx.lineWidth = 2;
+                        mapCtx.fill();
+                        mapCtx.stroke();
+
+                        mapCtx.font = '11px SF Mono, monospace';
+                        mapCtx.fillStyle = isError ? '#ff3333' : '#ffffff';
+                        mapCtx.fillText(node.label, node.x - 30, node.y + 32);
+                    });
+                } else if (vizMode === 'intentflow') {
+                    // INTENT STATE FLOW GRAPH
+                    const stages = [
+                        { label: "1. prompt intent spec", x: 150, y: 250, ok: true },
+                        { label: "2. ast parse graph", x: 380, y: 250, ok: true },
+                        { label: "3. capability scope check", x: 610, y: 250, ok: !isSimulatingError },
+                        { label: "4. mutation test harness", x: 840, y: 250, ok: !isSimulatingError },
+                        { label: "5. verified output emit", x: 1050, y: 250, ok: !isSimulatingError }
+                    ];
+
+                    for (let i = 0; i < stages.length - 1; i++) {
+                        const s1 = stages[i];
+                        const s2 = stages[i + 1];
+                        mapCtx.beginPath();
+                        mapCtx.moveTo(s1.x, s1.y);
+                        mapCtx.lineTo(s2.x, s2.y);
+                        mapCtx.strokeStyle = s1.ok && s2.ok ? 'rgba(255, 255, 255, 0.4)' : 'var(--accent-red)';
+                        mapCtx.lineWidth = 3;
+                        mapCtx.stroke();
+                    }
+
+                    stages.forEach(st => {
+                        mapCtx.beginPath();
+                        mapCtx.arc(st.x, st.y, 22, 0, Math.PI * 2);
+                        mapCtx.fillStyle = st.ok ? '#141418' : 'var(--accent-red)';
+                        mapCtx.strokeStyle = '#ffffff';
+                        mapCtx.lineWidth = 2;
+                        mapCtx.fill();
+                        mapCtx.stroke();
+
+                        mapCtx.font = '12px SF Mono, monospace';
+                        mapCtx.fillStyle = st.ok ? '#ffffff' : 'var(--accent-red)';
+                        mapCtx.fillText(st.label, st.x - 65, st.y + 45);
+                    });
+                } else if (vizMode === 'mutationmatrix') {
+                    // MUTATION MATRIX HEATMAP
+                    const rows = 5;
+                    const cols = 8;
+                    const cellWidth = 90;
+                    const cellHeight = 55;
+                    const startX = 140;
+                    const startY = 120;
+
+                    for (let r = 0; r < rows; r++) {
+                        for (let c = 0; c < cols; c++) {
+                            const x = startX + c * (cellWidth + 12);
+                            const y = startY + r * (cellHeight + 12);
+                            const isFailedMutant = isSimulatingError && (r === 1 || r === 3) && c === 4;
+
+                            mapCtx.fillStyle = isFailedMutant ? 'rgba(255, 51, 51, 0.25)' : 'rgba(255, 255, 255, 0.04)';
+                            mapCtx.strokeStyle = isFailedMutant ? 'var(--accent-red)' : 'rgba(255, 255, 255, 0.15)';
+                            mapCtx.lineWidth = 1;
+                            mapCtx.fillRect(x, y, cellWidth, cellHeight);
+                            mapCtx.strokeRect(x, y, cellWidth, cellHeight);
+
+                            mapCtx.font = '10px SF Mono, monospace';
+                            mapCtx.fillStyle = isFailedMutant ? 'var(--accent-red)' : '#ffffff';
+                            mapCtx.fillText(`m#${r * cols + c + 1}`, x + 10, y + 24);
+                            mapCtx.fillStyle = isFailedMutant ? 'var(--accent-red)' : 'rgba(255, 255, 255, 0.5)';
+                            mapCtx.fillText(isFailedMutant ? 'survived' : 'killed', x + 10, y + 40);
+                        }
+                    }
+                }
+
+                mapCtx.restore();
+            }
+            requestAnimationFrame(drawCodebaseMap);
+        }
+
+        function openNodeDrawer(node) {
+            const drawer = document.getElementById('node-drawer');
+            const activeTargetNodeId = TEST_CASES[currentPresetKey]?.targetNodeId || "db-pool";
+            const isError = isSimulatingError && node.id === activeTargetNodeId;
+
+            document.getElementById('drawer-node-name').innerText = node.label;
+            document.getElementById('drawer-node-path').innerText = node.path;
+            document.getElementById('drawer-node-type').innerText = `${node.type} module`;
+            document.getElementById('drawer-impact-score').innerText = `${node.impact} / 100`;
+
+            const descEl = document.getElementById('drawer-english-desc');
+            if (isError) {
+                descEl.innerText = `⚠️ CRITICAL: bottleneck / flaw detected originating from scan target. downstream calls to database or connected consumers are experiencing latency degradation.`;
+                descEl.style.color = 'var(--accent-red)';
+            } else {
+                descEl.innerText = `module operating in verified state. clean pass on ast checks.`;
+                descEl.style.color = 'var(--text-main)';
+            }
+
+            const downstream = CODEBASE_EDGES.filter(e => e.from === node.id).map(e => e.to);
+            document.getElementById('drawer-downstream-list').innerHTML = downstream.length ? 
+                downstream.map(d => `<span>&rarr; ${d}</span>`).join('') : '<span>no downstream dependencies</span>';
+
+            document.getElementById('drawer-test-code').innerText = isError ? 
+                `test_${node.id.replace(/-/g, '_')}() -> FAIL (unhandled exception)` : 
+                `test_${node.id.replace(/-/g, '_')}() -> PASS`;
+
+            drawer.classList.add('open');
+        }
+
+        function closeNodeDrawer() {
+            document.getElementById('node-drawer').classList.remove('open');
+            selectedNode = null;
+        }
+
+        function resetMapCamera() {
+            mapOffset = { x: 40, y: 30 };
+            mapScale = 1;
+            selectedNode = null;
+            closeNodeDrawer();
+            showToast('reset map camera view');
+        }
+
+        function toggleSimulatedMapError() {
+            isSimulatingError = !isSimulatingError;
+            document.getElementById('simulate-error-btn').innerText = isSimulatingError ? 'clear error state' : 'simulate service error';
+            document.getElementById('repo-status-dot').className = isSimulatingError ? 'status-dot error-active' : 'status-dot active';
+            showToast(isSimulatingError ? 'simulated bottleneck error triggered across node map' : 'cleared error state');
+        }
+
+        function activatePipelineNode(idx) {
+            document.querySelectorAll('.node-step').forEach((n, i) => n.classList.toggle('active', i === idx));
+        }
+
+        function openExplainChangesModal() {
+            const preset = TEST_CASES[currentPresetKey] || TEST_CASES.python;
+            const stepsContainer = document.getElementById('modal-explain-steps');
+            if (stepsContainer && preset.englishExplanation) {
+                stepsContainer.innerHTML = preset.englishExplanation.map(ex => `
+                    <div class="explanation-step">
+                        <span class="step-num">${ex.step}</span>
+                        <div style="font-size: 0.85rem; color: #fff; line-height: 1.5;">${ex.text}</div>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('modal-explain').classList.add('open');
+        }
+
+        function closeExplainChangesModal() {
+            document.getElementById('modal-explain').classList.remove('open');
+        }
+
+        function openPushModal() {
+            const repoVal = document.getElementById('github-repo-input')?.value || "acme-corp/core-microservices";
+            document.getElementById('push-target-repo').innerText = repoVal;
+            document.getElementById('pr-progress-fill').style.width = '0%';
+            document.getElementById('pr-step-status').innerText = 'ready to create automated pull request.';
+            document.getElementById('modal-push').classList.add('open');
+        }
+
+        function closePushModal() {
+            document.getElementById('modal-push').classList.remove('open');
+        }
+
+        function executeGithubPush() {
+            const btn = document.getElementById('confirm-push-btn');
+            btn.disabled = true;
+            btn.innerText = 'pushing...';
+            const fill = document.getElementById('pr-progress-fill');
+            const status = document.getElementById('pr-step-status');
+
+            fill.style.width = '35%';
+            status.innerText = 'verifying commit signature and AST intent score...';
+
+            setTimeout(() => {
+                fill.style.width = '70%';
+                status.innerText = 'opening pull request #142 on remote repository...';
+            }, 700);
+
+            setTimeout(() => {
+                fill.style.width = '100%';
+                status.innerText = '✓ pull request #142 successfully created and merged!';
+                showToast('pull request #142 pushed to github successfully');
+                setTimeout(() => {
+                    closePushModal();
+                    btn.disabled = false;
+                    btn.innerText = 'confirm & push PR';
+                }, 800);
+            }, 1500);
+        }
+
+        function syncGithubRepo() {
+            const val = document.getElementById('github-repo-input').value;
+            document.getElementById('repo-status-text').innerText = `repo: ${val}`;
+            showToast(`synced with repository: ${val}`);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2800);
+        }
+
+        /* --- INITIALIZATION --- */
+        window.onload = function() {
+            initBgDots();
+            renderBgDots();
+            init3DTilt();
+            animateCounters();
+            initEditor();
+            resizeMapCanvas();
+            initMapEvents();
+            loadPreset('python');
+            drawCodebaseMap();
+
+            const firstNav = document.querySelector('.nav-btn.active');
+            if (firstNav) updateNavIndicator(firstNav);
+        };
+    </script>
+</body>
+</html>
