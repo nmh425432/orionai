@@ -954,6 +954,51 @@
             color: #000000;
             font-weight: 600;
         }
+
+        /* --- LOGIN CARD STYLES --- */
+        .login-wrapper {
+            max-width: 420px;
+            margin: 4rem auto;
+        }
+
+        .login-card {
+            background: rgba(18, 18, 22, 0.85);
+            backdrop-filter: blur(24px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 2.25rem 2rem;
+            text-align: center;
+        }
+
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.1rem;
+            margin-top: 1.5rem;
+            text-align: left;
+        }
+
+        .login-label {
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            margin-bottom: 0.35rem;
+            display: block;
+        }
+
+        .login-hint {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0.75rem;
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            margin-top: 1.25rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
     </style>
 </head>
 <body>
@@ -974,8 +1019,9 @@
             <nav class="nav-container" id="nav-tabs">
                 <div class="nav-indicator" id="nav-indicator"></div>
                 <button class="nav-btn active" data-tab="tab-explanation">[ architecture ]</button>
-                <button class="nav-btn" data-tab="tab-dashboard">[ workspace ]</button>
-                <button class="nav-btn" data-tab="tab-visualization">[ codebase map (viz) ]</button>
+                <button class="nav-btn" data-tab="tab-login" id="btn-tab-login">[ login ]</button>
+                <button class="nav-btn" data-tab="tab-dashboard" id="btn-tab-dashboard" style="display: none;">[ workspace ]</button>
+                <button class="nav-btn" data-tab="tab-visualization" id="btn-tab-visualization" style="display: none;">[ codebase map ]</button>
             </nav>
 
             <div class="header-meta-group">
@@ -987,10 +1033,7 @@
                     <div class="status-dot active"></div>
                     <span>intent verification: active</span>
                 </div>
-                <div class="status-pill">
-                    <div class="status-dot active"></div>
-                    <span>pii filter: active</span>
-                </div>
+                <button class="btn-secondary" id="logout-btn" style="display: none; padding: 0.35rem 0.75rem;" onclick="logout()">[ logout ]</button>
             </div>
         </header>
 
@@ -1085,6 +1128,38 @@ async def sync_data_stream(records):
         tasks = [session.get(f"https://api.internal/v1/{r}") for r in records]
         responses = await asyncio.gather(*tasks)
         return [await r.json() for r in responses]</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- AUTH / LOGIN SECTION -->
+            <section id="tab-login" class="tab-content">
+                <div class="login-wrapper">
+                    <div class="tilt-card login-card">
+                        <div class="brand-icon" style="margin: 0 auto 1rem; width: 36px; height: 36px;"></div>
+                        <h2 style="font-size: 1.4rem; font-weight: 500; margin-bottom: 0.3rem;">authentication required</h2>
+                        <p style="font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-mono);">
+                            enter developer credentials to unlock workspace & codebase topology map.
+                        </p>
+
+                        <form class="login-form" onsubmit="handleLogin(event)">
+                            <div>
+                                <label class="login-label">// username</label>
+                                <input type="text" id="login-username" class="input-field" placeholder="user" required autocomplete="off">
+                            </div>
+                            <div>
+                                <label class="login-label">// password</label>
+                                <input type="password" id="login-password" class="input-field" placeholder="••••" required>
+                            </div>
+                            <button type="submit" class="btn-primary" style="width: 100%; margin-top: 0.5rem;">
+                                <span>[ authenticate ]</span>
+                            </button>
+                        </form>
+
+                        <div class="login-hint">
+                            <span>creds: user / larp</span>
+                            <button class="btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.68rem;" onclick="autoFillCredentials()">autofill</button>
                         </div>
                     </div>
                 </div>
@@ -1685,6 +1760,7 @@ async def sync_data_stream(records):
         let currentPresetKey = 'python';
         let isSimulatingError = false;
         let vizMode = 'topology'; // 'topology' | 'intentflow' | 'mutationmatrix'
+        let isLoggedIn = false;
 
         /* --- CODEBASE MAP CANVAS STATE --- */
         let mapCanvas = null;
@@ -1765,18 +1841,76 @@ async def sync_data_stream(records):
         navBtns.forEach(btn => {
             btn.addEventListener('click', () => {
                 const targetTab = btn.getAttribute('data-tab');
-                navBtns.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                updateNavIndicator(btn);
 
-                document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
-                document.getElementById(targetTab).classList.add('active');
-                activeTab = targetTab;
+                // AUTHENTICATION GUARD FOR LOCKED TABS
+                if (!isLoggedIn && (targetTab === 'tab-dashboard' || targetTab === 'tab-visualization')) {
+                    showToast('🔒 access restricted — please authenticate to continue');
+                    switchTab('tab-login');
+                    return;
+                }
 
-                if (targetTab === 'tab-explanation') animateCounters();
-                if (targetTab === 'tab-visualization') resizeMapCanvas();
+                switchTab(targetTab, btn);
             });
         });
+
+        function switchTab(targetTab, btnEl) {
+            const activeBtn = btnEl || document.querySelector(`.nav-btn[data-tab="${targetTab}"]`);
+
+            navBtns.forEach(b => b.classList.remove('active'));
+            if (activeBtn) activeBtn.classList.add('active');
+            if (activeBtn) updateNavIndicator(activeBtn);
+
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            const targetSection = document.getElementById(targetTab);
+            if (targetSection) targetSection.classList.add('active');
+            activeTab = targetTab;
+
+            if (targetTab === 'tab-explanation') animateCounters();
+            if (targetTab === 'tab-visualization') resizeMapCanvas();
+        }
+
+        /* --- AUTHENTICATION ENGINE --- */
+        function handleLogin(e) {
+            e.preventDefault();
+            const userVal = document.getElementById('login-username').value.trim();
+            const passVal = document.getElementById('login-password').value.trim();
+
+            if (userVal === 'user' && passVal === 'larp') {
+                isLoggedIn = true;
+                
+                // UNLOCK AND DISPLAY DASHBOARD & VIZ TABS IN NAVIGATION
+                document.getElementById('btn-tab-login').style.display = 'none';
+                document.getElementById('btn-tab-dashboard').style.display = 'inline-block';
+                document.getElementById('btn-tab-visualization').style.display = 'inline-block';
+                document.getElementById('logout-btn').style.display = 'inline-block';
+                
+                showToast('✓ access granted // welcome user');
+                switchTab('tab-dashboard');
+            } else {
+                showToast('❌ invalid credentials — use user / larp');
+            }
+        }
+
+        function autoFillCredentials() {
+            document.getElementById('login-username').value = 'user';
+            document.getElementById('login-password').value = 'larp';
+        }
+
+        function logout() {
+            isLoggedIn = false;
+
+            // LOCK NAVIGATION BACK TO ARCHITECTURE & LOGIN ONLY
+            document.getElementById('btn-tab-login').style.display = 'inline-block';
+            document.getElementById('btn-tab-dashboard').style.display = 'none';
+            document.getElementById('btn-tab-visualization').style.display = 'none';
+            document.getElementById('logout-btn').style.display = 'none';
+
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+
+            showToast('logged out successfully');
+            switchTab('tab-explanation');
+        }
 
         /* --- STATS COUNTER --- */
         function animateCounters() {
