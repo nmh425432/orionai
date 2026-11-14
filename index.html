@@ -999,6 +999,65 @@
             justify-content: space-between;
             align-items: center;
         }
+
+        /* --- AI COPILOT CHAT (GEMINI) --- */
+        .chat-layout { display: grid; grid-template-columns: 310px 1fr; gap: 1.25rem; align-items: start; }
+        @media (max-width: 900px) { .chat-layout { grid-template-columns: 1fr; } }
+        .chat-card {
+            background: var(--surface-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+        }
+        .chat-main { padding: 0; margin-bottom: 0; display: flex; flex-direction: column; height: 660px; overflow: hidden; }
+        .chat-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0.9rem 1.25rem; border-bottom: 1px solid var(--border-subtle);
+            font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);
+        }
+        .chat-log { flex: 1; overflow-y: auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem; }
+        .chat-msg { max-width: 88%; padding: 0.75rem 0.95rem; border-radius: 12px; font-size: 0.85rem; line-height: 1.55; overflow-wrap: anywhere; }
+        .chat-msg-user { align-self: flex-end; background: #ffffff; color: #000000; border-bottom-right-radius: 4px; }
+        .chat-msg-assistant { align-self: flex-start; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-subtle); border-bottom-left-radius: 4px; }
+        .chat-msg-error { align-self: flex-start; background: rgba(255, 51, 51, 0.12); border: 1px solid var(--accent-red); }
+        .chat-msg-typing { color: var(--text-muted); font-family: var(--font-mono); animation: chat-blink 1.2s infinite ease-in-out; }
+        @keyframes chat-blink { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+        .chat-code {
+            background: rgba(0, 0, 0, 0.85); border: 1px solid var(--border-subtle); border-radius: 8px;
+            padding: 0.75rem; margin: 0.5rem 0; overflow-x: auto; white-space: pre; color: #ffffff;
+            font-family: var(--font-mono); font-size: 0.76rem; line-height: 1.55;
+        }
+        .chat-inline { font-family: var(--font-mono); background: rgba(128, 128, 128, 0.25); padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.78rem; }
+        .chat-input-row { display: flex; gap: 0.6rem; padding: 0.9rem 1.25rem; border-top: 1px solid var(--border-subtle); align-items: flex-end; }
+        .chat-input { flex: 1; resize: none; min-height: 44px; max-height: 140px; font-family: var(--font-sans); line-height: 1.4; }
+        .chat-label { display: block; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.35rem; }
+        .chat-chip { display: block; width: 100%; text-align: left; white-space: normal; margin-bottom: 0.4rem; line-height: 1.35; }
+        .chat-note { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-dim); line-height: 1.5; margin-top: 0.6rem; }
+        /* keep chat text readable and selectable (page default is all-lowercase / no-select) */
+        .chat-msg, .chat-msg *, .chat-input, .chat-key { text-transform: none !important; }
+        .chat-msg, .chat-msg *, .chat-input, .chat-key { -webkit-user-select: text; user-select: text; }
+
+        /* --- MODE PICKER (SIMPLE / ADVANCED) --- */
+        .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; max-width: 860px; margin: 0 auto; }
+        @media (max-width: 760px) { .mode-grid { grid-template-columns: 1fr; } }
+        .mode-card { cursor: pointer; }
+        .mode-card.selected { border-color: #ffffff; box-shadow: 0 0 18px rgba(255, 255, 255, 0.12); }
+        .mode-card h3 { font-size: 1.35rem; font-weight: 500; margin: 0.6rem 0 0.4rem; }
+        .mode-card p { font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem; }
+        .mode-card ul { list-style: none; display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1.25rem; font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-muted); }
+        .mode-card ul li::before { content: '+ '; color: #ffffff; }
+
+        /* simple mode hides advanced-only workspace and map features */
+        body.mode-simple .repo-bar-wrapper,
+        body.mode-simple .intent-spec-bar,
+        body.mode-simple .viz-toggle-group,
+        body.mode-simple .sub-tab-btn[onclick*="'intent'"],
+        body.mode-simple .sub-tab-btn[onclick*="'testharness'"],
+        body.mode-simple .sub-tab-btn[onclick*="'metrics'"],
+        body.mode-simple .sub-tab-btn[onclick*="'diff'"] { display: none !important; }
     </style>
 </head>
 <body>
@@ -1020,8 +1079,10 @@
                 <div class="nav-indicator" id="nav-indicator"></div>
                 <button class="nav-btn active" data-tab="tab-explanation">[ architecture ]</button>
                 <button class="nav-btn" data-tab="tab-login" id="btn-tab-login">[ login ]</button>
+                <button class="nav-btn" data-tab="tab-mode" id="btn-tab-mode" style="display: none;">[ mode ]</button>
                 <button class="nav-btn" data-tab="tab-dashboard" id="btn-tab-dashboard" style="display: none;">[ workspace ]</button>
                 <button class="nav-btn" data-tab="tab-visualization" id="btn-tab-visualization" style="display: none;">[ codebase map ]</button>
+                <button class="nav-btn" data-tab="tab-chat" id="btn-tab-chat" style="display: none;">[ ai copilot ]</button>
             </nav>
 
             <div class="header-meta-group">
@@ -1165,6 +1226,43 @@ async def sync_data_stream(records):
                 </div>
             </section>
 
+            <!-- MODE PICKER -->
+            <section id="tab-mode" class="tab-content">
+                <div class="hero-section" style="margin-bottom: 2rem;">
+                    <div class="badge-pill"><span>/// choose your analysis mode</span></div>
+                    <h2 class="hero-title" style="font-size: 2.2rem;">how deep should orion go?</h2>
+                    <p class="hero-description">pick a mode now. you can switch any time from the mode tab.</p>
+                </div>
+                <div class="mode-grid">
+                    <div class="tilt-card mode-card" data-mode="simple" role="button" tabindex="0"
+                         onclick="selectMode('simple')" onkeydown="if(event.key==='Enter')selectMode('simple')">
+                        <span class="badge-pill">simple</span>
+                        <h3>simple analysis</h3>
+                        <p>paste code, run a scan, get a clear list of problems and a ready-to-use fix.</p>
+                        <ul>
+                            <li>detected flaws</li>
+                            <li>optimized patch</li>
+                            <li>plain-english explanation</li>
+                            <li>ai copilot chat</li>
+                        </ul>
+                        <button class="btn-primary" style="width: 100%;" onclick="event.stopPropagation(); selectMode('simple')">[ use simple ]</button>
+                    </div>
+                    <div class="tilt-card mode-card" data-mode="advanced" role="button" tabindex="0"
+                         onclick="selectMode('advanced')" onkeydown="if(event.key==='Enter')selectMode('advanced')">
+                        <span class="badge-pill">advanced</span>
+                        <h3>advanced analysis</h3>
+                        <p>the full toolkit for deep reviews of large or critical codebases.</p>
+                        <ul>
+                            <li>github repo sync &amp; pii scrubbing</li>
+                            <li>intent contracts &amp; mutation test harness</li>
+                            <li>deep metrics &amp; side-by-side diff</li>
+                            <li>all codebase map views + ai copilot</li>
+                        </ul>
+                        <button class="btn-primary" style="width: 100%;" onclick="event.stopPropagation(); selectMode('advanced')">[ use advanced ]</button>
+                    </div>
+                </div>
+            </section>
+
             <!-- TAB 2: WORKSPACE DASHBOARD -->
             <section id="tab-dashboard" class="tab-content">
                 
@@ -1251,6 +1349,10 @@ async def sync_data_stream(records):
                                 <h4 id="health-title" style="font-size: 1.05rem; font-weight: 500; margin-bottom: 0.2rem;">code health index</h4>
                                 <p id="health-status" style="font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-mono);">awaiting initial code scan</p>
                             </div>
+                        </div>
+
+                        <div style="margin-bottom: 0.85rem;">
+                            <button class="btn-secondary" onclick="askAiAboutScan()">💬 ask ai copilot about this scan</button>
                         </div>
 
                         <!-- SUB TABS -->
@@ -1364,6 +1466,65 @@ async def sync_data_stream(records):
                         <div class="legend-item"><div class="legend-dot" style="background: #ffffff;"></div><span>healthy node</span></div>
                         <div class="legend-item"><div class="legend-dot" style="background: var(--accent-red); box-shadow: 0 0 8px var(--accent-red);"></div><span>error origin & affected downstream</span></div>
                         <div class="legend-item"><div class="legend-dot" style="background: rgba(255,255,255,0.3);"></div><span>module dependency link</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: AI COPILOT (GEMINI CHAT) -->
+            <section id="tab-chat" class="tab-content">
+                <div class="chat-layout">
+                    <aside>
+                        <div class="chat-card">
+                            <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.9rem;">// gemini connection</div>
+
+                            <label class="chat-label" for="chat-api-key">// api key</label>
+                            <input type="password" id="chat-api-key" class="input-field chat-key" placeholder="paste gemini api key" autocomplete="off" spellcheck="false" oninput="saveGeminiKey()">
+
+                            <label class="pii-toggle-label" style="margin-top: 0.7rem;">
+                                <input type="checkbox" class="toggle-checkbox" id="chat-remember" onchange="saveGeminiKey()">
+                                <span>remember key on this device</span>
+                            </label>
+
+                            <label class="chat-label" for="chat-model" style="margin-top: 1rem;">// model</label>
+                            <select id="chat-model" class="select-field" style="width: 100%;">
+                                <option value="gemini-3.8-flash">gemini-3.8-flash (latest)</option>
+                                <option value="gemini-3.7-flash">gemini-3.7-flash</option>
+                                <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+                            </select>
+
+                            <label class="pii-toggle-label" style="margin-top: 1rem;">
+                                <input type="checkbox" class="toggle-checkbox" id="chat-share-context" checked>
+                                <span>share my editor code &amp; scan results with the ai</span>
+                            </label>
+
+                            <div class="chat-note">
+                                your key stays in this browser and is sent only to google's gemini api. get a key at aistudio.google.com/apikey.
+                            </div>
+                        </div>
+
+                        <div class="chat-card">
+                            <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.9rem;">// quick prompts</div>
+                            <button class="btn-secondary chat-chip" onclick="quickPrompt(0)">explain the flaws in plain english</button>
+                            <button class="btn-secondary chat-chip" onclick="quickPrompt(1)">brainstorm 3 ways to fix this</button>
+                            <button class="btn-secondary chat-chip" onclick="quickPrompt(2)">why is this dangerous in production?</button>
+                            <button class="btn-secondary chat-chip" onclick="quickPrompt(3)">write tests that would catch this</button>
+                            <button class="btn-secondary chat-chip" onclick="quickPrompt(4)">review my code for other issues</button>
+                        </div>
+                    </aside>
+
+                    <div class="chat-card chat-main">
+                        <div class="chat-header">
+                            <span style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span class="status-dot" id="chat-status-dot"></span>
+                                <span id="chat-status-text">add an api key to start</span>
+                            </span>
+                            <button class="btn-secondary" style="padding: 0.3rem 0.7rem;" onclick="clearChat()">clear chat</button>
+                        </div>
+                        <div class="chat-log" id="chat-log" aria-live="polite"></div>
+                        <div class="chat-input-row">
+                            <textarea id="chat-input" class="input-field chat-input" rows="1" placeholder="ask about your code, or brainstorm a fix... (enter to send, shift+enter for new line)"></textarea>
+                            <button class="btn-primary" id="chat-send-btn" onclick="sendChat()">send</button>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -1843,7 +2004,7 @@ async def sync_data_stream(records):
                 const targetTab = btn.getAttribute('data-tab');
 
                 // AUTHENTICATION GUARD FOR LOCKED TABS
-                if (!isLoggedIn && (targetTab === 'tab-dashboard' || targetTab === 'tab-visualization')) {
+                if (!isLoggedIn && (targetTab === 'tab-dashboard' || targetTab === 'tab-visualization' || targetTab === 'tab-chat' || targetTab === 'tab-mode')) {
                     showToast('🔒 access restricted — please authenticate to continue');
                     switchTab('tab-login');
                     return;
@@ -1878,14 +2039,16 @@ async def sync_data_stream(records):
             if (userVal === 'user' && passVal === 'larp') {
                 isLoggedIn = true;
                 
-                // UNLOCK AND DISPLAY DASHBOARD & VIZ TABS IN NAVIGATION
+                // UNLOCK AND DISPLAY MODE, DASHBOARD & VIZ TABS IN NAVIGATION
                 document.getElementById('btn-tab-login').style.display = 'none';
                 document.getElementById('btn-tab-dashboard').style.display = 'inline-block';
                 document.getElementById('btn-tab-visualization').style.display = 'inline-block';
                 document.getElementById('logout-btn').style.display = 'inline-block';
+                document.getElementById('btn-tab-chat').style.display = 'inline-block';
+                document.getElementById('btn-tab-mode').style.display = 'inline-block';
                 
                 showToast('✓ access granted // welcome user');
-                switchTab('tab-dashboard');
+                switchTab('tab-mode');
             } else {
                 showToast('❌ invalid credentials — use user / larp');
             }
@@ -1908,6 +2071,10 @@ async def sync_data_stream(records):
             document.getElementById('login-username').value = '';
             document.getElementById('login-password').value = '';
 
+            applyMode('advanced');
+            document.getElementById('btn-tab-mode').style.display = 'none';
+            document.getElementById('btn-tab-chat').style.display = 'none';
+            clearChat();
             showToast('logged out successfully');
             switchTab('tab-explanation');
         }
@@ -2089,7 +2256,11 @@ async def sync_data_stream(records):
         function switchSubTab(name) {
             activeSubTab = name;
             document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.remove('active'));
-            event.target.classList.add('active');
+
+            const subBtn = (typeof event !== 'undefined' && event && event.target && event.target.classList && event.target.classList.contains('sub-tab-btn'))
+                ? event.target
+                : document.querySelector(`.sub-tab-btn[onclick*="'${name}'"]`);
+            if (subBtn) subBtn.classList.add('active');
 
             document.getElementById('subtab-bugs').style.display = name === 'bugs' ? 'flex' : 'none';
             document.getElementById('subtab-intent').style.display = name === 'intent' ? 'flex' : 'none';
@@ -2378,6 +2549,245 @@ async def sync_data_stream(records):
             toast.classList.add('show');
             setTimeout(() => toast.classList.remove('show'), 2800);
         }
+
+        /* --- AI COPILOT (GEMINI) --- */
+        const GEMINI_KEY_STORAGE = 'orion_gemini_key';
+        const QUICK_PROMPTS = [
+            'explain the flaws in my code in plain english, as if i am new to this.',
+            'brainstorm 3 different ways to fix this, and list the trade-offs of each.',
+            'why is this dangerous in production? give a realistic failure scenario.',
+            'write tests that would catch these problems.',
+            'review my code for any other issues you can spot beyond the scan results.'
+        ];
+        const CHAT_WELCOME = "hi, i'm **orion copilot**. paste your gemini api key on the left, then ask me anything about your code: what a flaw means, how to fix it, or alternative designs to brainstorm. i can see the code in your workspace editor and the latest scan results.";
+        let chatHistory = [];
+        let chatBusy = false;
+
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function renderChatMarkdown(text) {
+            return String(text).split('```').map((seg, i) => {
+                if (i % 2 === 1) {
+                    const nl = seg.indexOf('\n');
+                    const body = (nl >= 0 && /^[\w+#.-]*$/.test(seg.slice(0, nl).trim())) ? seg.slice(nl + 1) : seg;
+                    return `<pre class="chat-code"><code>${escapeHtml(body.replace(/\n$/, ''))}</code></pre>`;
+                }
+                let h = escapeHtml(seg);
+                h = h.replace(/`([^`\n]+)`/g, '<code class="chat-inline">$1</code>');
+                h = h.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+                h = h.replace(/^\s*[-*] (.+)$/gm, '<div>&bull; $1</div>');
+                h = h.replace(/\n/g, '<br>').replace(/<\/div><br>/g, '</div>');
+                return h;
+            }).join('');
+        }
+
+        function appendChatMessage(role, text, extraClass) {
+            const log = document.getElementById('chat-log');
+            const el = document.createElement('div');
+            el.className = `chat-msg chat-msg-${role}${extraClass ? ' ' + extraClass : ''}`;
+            el.innerHTML = role === 'assistant' ? renderChatMarkdown(text) : escapeHtml(text).replace(/\n/g, '<br>');
+            log.appendChild(el);
+            log.scrollTop = log.scrollHeight;
+            return el;
+        }
+
+        function saveGeminiKey() {
+            const key = document.getElementById('chat-api-key').value.trim();
+            const remember = document.getElementById('chat-remember').checked;
+            try {
+                sessionStorage.removeItem(GEMINI_KEY_STORAGE);
+                localStorage.removeItem(GEMINI_KEY_STORAGE);
+                if (key) (remember ? localStorage : sessionStorage).setItem(GEMINI_KEY_STORAGE, key);
+            } catch (e) { /* storage unavailable: key just stays in the field */ }
+            updateChatStatus();
+        }
+
+        function loadSavedGeminiKey() {
+            try {
+                const session = sessionStorage.getItem(GEMINI_KEY_STORAGE);
+                const local = localStorage.getItem(GEMINI_KEY_STORAGE);
+                const key = session || local || '';
+                if (key) {
+                    document.getElementById('chat-api-key').value = key;
+                    document.getElementById('chat-remember').checked = !session && !!local;
+                }
+            } catch (e) { /* ignore */ }
+            updateChatStatus();
+        }
+
+        function updateChatStatus() {
+            const hasKey = !!document.getElementById('chat-api-key').value.trim();
+            document.getElementById('chat-status-dot').className = hasKey ? 'status-dot active' : 'status-dot';
+            document.getElementById('chat-status-text').innerText = hasKey ? 'key set // ready to chat' : 'add an api key to start';
+        }
+
+        function buildChatContext() {
+            if (!document.getElementById('chat-share-context').checked) return '';
+            const code = codeEditor ? codeEditor.value.trim() : '';
+            if (!code) return '';
+            const preset = TEST_CASES[currentPresetKey];
+            const intent = (document.getElementById('intent-input-field') || {}).value || '';
+            let ctx = `\n\nthe user's current code in the workspace editor:\n\`\`\`\n${code}\n\`\`\``;
+            if (intent.trim()) ctx += `\nthe user's stated intent for this code: ${intent.trim()}`;
+            const scanned = document.getElementById('last-scan-time').innerText.startsWith('scanned');
+            if (scanned && preset && code === preset.code.trim()) {
+                ctx += `\n\nlatest orion scan report (health score ${preset.health}/100):`;
+                preset.bugs.forEach(b => { ctx += `\n- [${b.severity}] ${b.line}: ${b.title}. ${b.desc} suggested remedy: ${b.rationale}`; });
+                ctx += `\nsuggested patch:\n\`\`\`\n${preset.refactored}\n\`\`\``;
+            }
+            return ctx;
+        }
+
+        function buildSystemPrompt() {
+            return "you are orion copilot, a friendly senior engineer inside a tool that checks ai-generated code for hidden bugs, performance bottlenecks and maintainability problems. " +
+                "help the user understand their code and brainstorm solutions. be concise and concrete, explain jargon simply, offer alternatives with trade-offs when brainstorming, " +
+                "and use markdown (short bullet lists and fenced code blocks). you cannot run code, so never claim you executed or tested anything. if you are unsure, say so." +
+                buildChatContext();
+        }
+
+        function setChatBusy(busy) {
+            chatBusy = busy;
+            const btn = document.getElementById('chat-send-btn');
+            btn.disabled = busy;
+            btn.innerText = busy ? '...' : 'send';
+            document.getElementById('chat-input').disabled = busy;
+        }
+
+        async function sendChat(textOverride) {
+            if (chatBusy) return;
+            const input = document.getElementById('chat-input');
+            const text = (typeof textOverride === 'string' ? textOverride : input.value).trim();
+            if (!text) return;
+
+            const key = document.getElementById('chat-api-key').value.trim();
+            if (!key) {
+                showToast('add your gemini api key first');
+                document.getElementById('chat-api-key').focus();
+                if (!input.value) input.value = text;
+                return;
+            }
+
+            input.value = '';
+            appendChatMessage('user', text);
+            chatHistory.push({ role: 'user', parts: [{ text }] });
+            setChatBusy(true);
+            const typingEl = appendChatMessage('assistant', 'thinking...', 'chat-msg-typing');
+
+            try {
+                const model = document.getElementById('chat-model').value;
+                let contents = chatHistory.slice(-24);
+                while (contents.length && contents[0].role !== 'user') contents.shift();
+
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+                    body: JSON.stringify({
+                        systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+                        contents
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error((data.error && data.error.message) || `request failed (${res.status})`);
+
+                const cand = data.candidates && data.candidates[0];
+                const reply = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || '').join('').trim();
+                if (!reply) {
+                    const reason = (data.promptFeedback && data.promptFeedback.blockReason) || (cand && cand.finishReason) || 'empty response';
+                    throw new Error(`the model returned no text (${reason})`);
+                }
+
+                typingEl.remove();
+                appendChatMessage('assistant', reply);
+                chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+            } catch (err) {
+                typingEl.remove();
+                chatHistory.pop(); // drop the failed turn so the history stays valid
+                input.value = text; // give the message back so nothing is lost
+                const offline = err instanceof TypeError;
+                appendChatMessage('error', offline ? 'could not reach gemini. check your internet connection and try again.' : `gemini error: ${err.message}`);
+            } finally {
+                setChatBusy(false);
+                input.focus();
+            }
+        }
+
+        function quickPrompt(i) {
+            const input = document.getElementById('chat-input');
+            input.value = QUICK_PROMPTS[i];
+            sendChat();
+        }
+
+        function askAiAboutScan() {
+            switchTab('tab-chat');
+            const hasKey = !!document.getElementById('chat-api-key').value.trim();
+            if (hasKey) {
+                sendChat('walk me through the problems in my code and how to fix them.');
+            } else {
+                showToast('add your gemini api key to chat about this scan');
+                document.getElementById('chat-api-key').focus();
+            }
+        }
+
+        function clearChat() {
+            chatHistory = [];
+            chatBusy = false;
+            const log = document.getElementById('chat-log');
+            if (log) {
+                log.innerHTML = '';
+                appendChatMessage('assistant', CHAT_WELCOME);
+            }
+            const btn = document.getElementById('chat-send-btn');
+            if (btn) { btn.disabled = false; btn.innerText = 'send'; }
+            const input = document.getElementById('chat-input');
+            if (input) input.disabled = false;
+        }
+
+        function initChat() {
+            const input = document.getElementById('chat-input');
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendChat();
+                }
+            });
+            input.addEventListener('input', () => {
+                input.style.height = 'auto';
+                input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+            });
+            clearChat();
+            loadSavedGeminiKey();
+        }
+        initChat();
+
+        /* --- ANALYSIS MODE (SIMPLE / ADVANCED) --- */
+        let appMode = 'advanced';
+
+        function applyMode(mode) {
+            appMode = mode;
+            document.body.classList.toggle('mode-simple', mode === 'simple');
+            document.querySelectorAll('.mode-card').forEach(c => c.classList.toggle('selected', c.dataset.mode === mode));
+
+            const modeBtn = document.getElementById('btn-tab-mode');
+            if (modeBtn) modeBtn.textContent = `[ mode: ${mode} ]`;
+
+            if (mode === 'simple') {
+                // leave any sub-tab / map view that simple mode hides
+                if (['intent', 'testharness', 'metrics', 'diff'].includes(activeSubTab)) switchSubTab('bugs');
+                if (vizMode !== 'topology') switchVizMode('topology', document.querySelector('.viz-toggle-btn'));
+            }
+
+            const activeBtn = document.querySelector('.nav-btn.active');
+            if (activeBtn) updateNavIndicator(activeBtn);
+        }
+
+        function selectMode(mode) {
+            applyMode(mode);
+            showToast(`${mode} mode enabled`);
+            switchTab('tab-dashboard');
+        }
+        applyMode('advanced');
 
         /* --- INITIALIZATION --- */
         window.onload = function() {
